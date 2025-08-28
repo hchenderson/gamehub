@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button';
 import { Header } from '@/components/layout/header';
+import { RecordSessionDialog } from '@/components/log-play/record-session-dialog';
 
 export default function LogPlayPage() {
   return (
@@ -19,7 +19,9 @@ export default function LogPlayPage() {
             <p className="text-sm text-muted-foreground">
               Click the button below to log your latest game session.
             </p>
-            <Button className="mt-4">Record Session</Button>
+            <div className="mt-4">
+              <RecordSessionDialog />
+            </div>
           </div>
         </div>
       </main>
