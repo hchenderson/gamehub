@@ -38,15 +38,16 @@ export function SidebarNav() {
         <SidebarMenu>
           {links.map((link) => (
             <SidebarMenuItem key={link.href}>
-              <Link href={link.href} legacyBehavior passHref>
-                <SidebarMenuButton
-                  isActive={pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href))}
-                  tooltip={{children: link.label, side: "right", align: "center"}}
-                >
+              <SidebarMenuButton
+                asChild
+                isActive={pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href))}
+                tooltip={{children: link.label, side: "right", align: "center"}}
+              >
+                <Link href={link.href}>
                   <link.icon className="shrink-0" />
                   <span className="truncate">{link.label}</span>
-                </SidebarMenuButton>
-              </Link>
+                </Link>
+              </SidebarMenuButton>
             </SidebarMenuItem>
           ))}
         </SidebarMenu>
