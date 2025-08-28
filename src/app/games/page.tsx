@@ -1,5 +1,5 @@
 import { Header } from '@/components/layout/header';
-import { Button } from '@/components/ui/button';
+import { AddGameDialog } from '@/components/games/add-game-dialog';
 
 export default function GamesPage() {
   return (
@@ -19,7 +19,9 @@ export default function GamesPage() {
             <p className="text-sm text-muted-foreground">
               You can start by adding a new game.
             </p>
-            <Button className="mt-4">Add Game</Button>
+            <div className="mt-4">
+              <AddGameDialog />
+            </div>
           </div>
         </div>
       </main>
