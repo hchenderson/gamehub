@@ -27,6 +27,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
+import { addGame, type AddGameData } from '@/services/game-service';
 
 const addGameSchema = z.object({
   name: z.string().min(1, 'Game name is required'),
@@ -45,6 +46,7 @@ type AddGameFormValues = z.infer<typeof addGameSchema>;
 
 export function AddGameDialog() {
   const [open, setOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<AddGameFormValues>({
@@ -60,15 +62,26 @@ export function AddGameDialog() {
     },
   });
 
-  const onSubmit = (data: AddGameFormValues) => {
-    // In a real app, you'd handle the form submission here (e.g., API call)
-    console.log(data);
-    toast({
-      title: 'Game Added!',
-      description: `${data.name} has been added to your collection.`,
-    });
-    form.reset();
-    setOpen(false);
+  const onSubmit = async (data: AddGameFormValues) => {
+    setIsSubmitting(true);
+    try {
+      await addGame(data as AddGameData);
+      toast({
+        title: 'Game Added!',
+        description: `${data.name} has been added to your collection.`,
+      });
+      form.reset();
+      setOpen(false);
+    } catch (error) {
+       toast({
+        variant: "destructive",
+        title: 'Error Adding Game',
+        description: 'There was a problem saving your game. Please try again.',
+      });
+      console.error("Error adding game: ", error);
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -191,7 +204,9 @@ export function AddGameDialog() {
             />
 
             <DialogFooter>
-              <Button type="submit">Add to Collection</Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Adding...' : 'Add to Collection'}
+                </Button>
             </DialogFooter>
           </form>
         </Form>

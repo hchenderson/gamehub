@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -34,6 +34,8 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Trash2 } from 'lucide-react';
+import { getGames, type Game } from '@/services/game-service';
+import { addPlaySession, type AddPlaySessionData } from '@/services/play-session-service';
 
 const playerSchema = z.object({
   name: z.string().min(1, 'Player name is required'),
@@ -55,17 +57,31 @@ const logPlaySchema = z.object({
 
 type LogPlayFormValues = z.infer<typeof logPlaySchema>;
 
-// Mock data for games. In a real app, this would come from a database.
-const games = [
-    { id: "1", name: "Catan" },
-    { id: "2", name: "Ticket to Ride" },
-    { id: "3", name: "Wingspan" },
-    { id: "4", name: "Scythe" },
-];
 
 export function RecordSessionDialog() {
   const [open, setOpen] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [games, setGames] = useState<Game[]>([]);
   const { toast } = useToast();
+
+  useEffect(() => {
+    if (open) {
+      const fetchGames = async () => {
+        try {
+          const fetchedGames = await getGames();
+          setGames(fetchedGames);
+        } catch (error) {
+          toast({
+            variant: "destructive",
+            title: 'Error Fetching Games',
+            description: 'Could not load your game collection. Please try again.',
+          });
+          console.error("Error fetching games: ", error);
+        }
+      };
+      fetchGames();
+    }
+  }, [open, toast]);
 
   const form = useForm<LogPlayFormValues>({
     resolver: zodResolver(logPlaySchema),
@@ -81,15 +97,26 @@ export function RecordSessionDialog() {
     name: "players",
   });
 
-  const onSubmit = (data: LogPlayFormValues) => {
-    // In a real app, you'd handle the form submission here (e.g., API call)
-    console.log(data);
-    toast({
-      title: 'Session Logged!',
-      description: `Your play of ${games.find(g => g.id === data.gameId)?.name} has been recorded.`,
-    });
-    form.reset();
-    setOpen(false);
+  const onSubmit = async (data: LogPlayFormValues) => {
+    setIsSubmitting(true);
+    try {
+        await addPlaySession(data as AddPlaySessionData);
+        toast({
+            title: 'Session Logged!',
+            description: `Your play of ${games.find(g => g.id === data.gameId)?.name} has been recorded.`,
+        });
+        form.reset();
+        setOpen(false);
+    } catch (error) {
+        toast({
+            variant: "destructive",
+            title: 'Error Logging Session',
+            description: 'There was a problem saving your session. Please try again.',
+        });
+        console.error("Error logging session: ", error);
+    } finally {
+        setIsSubmitting(false);
+    }
   };
 
   return (
@@ -120,9 +147,13 @@ export function RecordSessionDialog() {
                         </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                        {games.map(game => (
-                            <SelectItem key={game.id} value={game.id}>{game.name}</SelectItem>
-                        ))}
+                        {games.length === 0 ? (
+                            <SelectItem value="loading" disabled>Loading games...</SelectItem>
+                        ) : (
+                            games.map(game => (
+                                <SelectItem key={game.id} value={game.id}>{game.name}</SelectItem>
+                            ))
+                        )}
                         </SelectContent>
                     </Select>
                     <FormMessage />
@@ -213,7 +244,9 @@ export function RecordSessionDialog() {
             </div>
 
             <DialogFooter>
-              <Button type="submit">Log Session</Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? 'Logging...' : 'Log Session'}
+              </Button>
             </DialogFooter>
           </form>
         </Form>
