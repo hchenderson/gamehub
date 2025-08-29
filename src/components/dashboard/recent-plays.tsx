@@ -1,3 +1,4 @@
+
 import Image from 'next/image';
 import {
   Card,
@@ -25,7 +26,9 @@ async function getRecentPlays() {
       const winner = session.players.find((p) => p.isWinner);
       
       // Firestore returns a Timestamp object, which has a toDate() method.
-      const playedAtDate = (session.playedAt as Timestamp).toDate();
+      // The service now returns it as a Timestamp, so we can convert it here.
+      const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
+
 
       return {
         game: game?.name || 'Unknown Game',
