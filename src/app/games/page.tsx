@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Header } from '@/components/layout/header';
 import { AddGameDialog } from '@/components/games/add-game-dialog';
+import { EditGameDialog } from '@/components/games/edit-game-dialog';
 import { getGames, Game } from '@/services/game-service';
 import { Users, Clock, Star } from 'lucide-react';
 
@@ -51,14 +52,6 @@ async function GamesList() {
             <CardDescription>{game.gameMechanic}</CardDescription>
           </CardHeader>
           <CardContent className="flex-1 space-y-4">
-             <Image
-                alt={`${game.name} cover`}
-                className="aspect-[4/3] w-full rounded-md object-cover"
-                height="150"
-                src={`https://picsum.photos/seed/${game.id}/400/300`}
-                width="200"
-                data-ai-hint="board game"
-              />
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div className="flex items-center gap-2">
                 <Users className="h-4 w-4 text-muted-foreground" />
@@ -74,8 +67,11 @@ async function GamesList() {
               </div>
             </div>
           </CardContent>
-          <CardFooter>
-            <Button variant="outline" size="sm">View Details</Button>
+          <CardFooter className="flex-col items-start gap-2">
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm">View Details</Button>
+              <EditGameDialog game={game} />
+            </div>
           </CardFooter>
         </Card>
       ))}

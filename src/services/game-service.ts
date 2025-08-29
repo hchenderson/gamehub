@@ -1,5 +1,5 @@
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 
 export interface AddGameData {
   name: string;
@@ -38,5 +38,18 @@ export async function getGames(): Promise<Game[]> {
     } catch (e) {
         console.error("Error getting documents: ", e);
         throw new Error("Could not retrieve games from the database.");
+    }
+}
+
+export async function updateGame(id: string, gameData: Partial<AddGameData>): Promise<void> {
+    try {
+        const gameRef = doc(db, "games", id);
+        await updateDoc(gameRef, {
+            ...gameData,
+            updatedAt: new Date(),
+        });
+    } catch (e) {
+        console.error("Error updating document: ", e);
+        throw new Error("Could not update game in the database.");
     }
 }
