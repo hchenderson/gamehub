@@ -14,15 +14,7 @@ import {
   ChartTooltipContent,
   ChartConfig,
 } from "@/components/ui/chart"
-
-const chartData = [
-  { month: "January", plays: 186 },
-  { month: "February", plays: 305 },
-  { month: "March", plays: 237 },
-  { month: "April", plays: 173 },
-  { month: "May", plays: 209 },
-  { month: "June", plays: 214 },
-]
+import { format } from "date-fns";
 
 const chartConfig = {
   plays: {
@@ -31,16 +23,26 @@ const chartConfig = {
   },
 } satisfies ChartConfig
 
-export function PlaysOverTimeChart() {
+interface PlaysOverTimeChartProps {
+    data: { month: string; plays: number }[];
+}
+
+export function PlaysOverTimeChart({ data }: PlaysOverTimeChartProps) {
+  const currentYear = new Date().getFullYear();
+  const firstMonth = data.length > 0 ? data[0].month : '';
+  const lastMonth = data.length > 0 ? data[data.length-1].month : '';
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Plays Over Time</CardTitle>
-        <CardDescription>January - June 2024</CardDescription>
+        <CardDescription>
+            {firstMonth} - {lastMonth} {currentYear}
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <ChartContainer config={chartConfig} className="min-h-[200px] w-full">
-          <BarChart accessibilityLayer data={chartData}>
+          <BarChart accessibilityLayer data={data}>
             <CartesianGrid vertical={false} />
             <XAxis
               dataKey="month"

@@ -6,6 +6,8 @@ import { RecentPlays } from '@/components/dashboard/recent-plays';
 import { BookOpen, Trophy, Users, History } from 'lucide-react';
 import { getGames, Game } from '@/services/game-service';
 import { getPlaySessions, PlaySession } from '@/services/play-session-service';
+import { Timestamp } from 'firebase/firestore';
+import { format } from 'date-fns';
 
 async function getDashboardStats() {
   const [games, sessions] = await Promise.all([getGames(), getPlaySessions()]);
@@ -20,13 +22,15 @@ async function getDashboardStats() {
       return acc;
     }, {} as Record<string, number>);
 
-    const mostPlayedId = Object.keys(playCounts).reduce((a, b) =>
-      playCounts[a] > playCounts[b] ? a : b
-    );
-    const mostPlayed = games.find((g) => g.id === mostPlayedId);
-    
-    if (mostPlayed) {
-        mostPlayedGame = { name: mostPlayed.name, plays: playCounts[mostPlayedId] };
+    if (Object.keys(playCounts).length > 0) {
+      const mostPlayedId = Object.keys(playCounts).reduce((a, b) =>
+        playCounts[a] > playCounts[b] ? a : b
+      );
+      const mostPlayed = games.find((g) => g.id === mostPlayedId);
+      
+      if (mostPlayed) {
+          mostPlayedGame = { name: mostPlayed.name, plays: playCounts[mostPlayedId] };
+      }
     }
   }
 
@@ -45,6 +49,25 @@ async function getDashboardStats() {
      }
   }
 
+  const playsByMonth = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    return { month: format(d, 'MMMM'), plays: 0 };
+  }).reverse();
+
+  const playsByMonthMap = new Map(playsByMonth.map(m => [m.month, m]));
+
+  sessions.forEach(session => {
+    const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
+    const month = format(playedAtDate, 'MMMM');
+    if (playsByMonthMap.has(month)) {
+      const current = playsByMonthMap.get(month)!;
+      playsByMonthMap.set(month, { ...current, plays: current.plays + 1 });
+    }
+  });
+
+  const chartData = Array.from(playsByMonthMap.values());
+
 
   return {
     totalGames,
@@ -53,12 +76,13 @@ async function getDashboardStats() {
     mostWins,
     games,
     sessions,
+    chartData,
   };
 }
 
 
 export default async function DashboardPage() {
-    const { totalGames, totalSessions, mostPlayedGame, mostWins, games, sessions } = await getDashboardStats();
+    const { totalGames, totalSessions, mostPlayedGame, mostWins, games, sessions, chartData } = await getDashboardStats();
 
   return (
     <div className="flex min-h-screen w-full flex-col">
@@ -93,7 +117,7 @@ export default async function DashboardPage() {
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-7">
             <div className="lg:col-span-4">
-                <PlaysOverTimeChart />
+                <PlaysOverTimeChart data={chartData} />
             </div>
             <div className="lg:col-span-3">
                 <Leaderboard games={games} sessions={sessions} />
