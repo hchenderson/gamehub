@@ -19,24 +19,35 @@ import {
     TabsTrigger,
 } from "@/components/ui/tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Game } from "@/services/game-service";
+import { PlaySession } from "@/services/play-session-service";
 
-const topGames = [
-    { name: "Catan", plays: 102 },
-    { name: "Ticket to Ride", plays: 85 },
-    { name: "Wingspan", plays: 73 },
-    { name: "Scythe", plays: 61 },
-    { name: "Gloomhaven", plays: 45 },
-];
+interface LeaderboardProps {
+    games: Game[];
+    sessions: PlaySession[];
+}
 
-const topPlayers = [
-    { name: "Alice", wins: 154, avatar: "https://picsum.photos/id/237/40/40" },
-    { name: "Bob", wins: 123, avatar: "https://picsum.photos/id/238/40/40" },
-    { name: "Charlie", wins: 99, avatar: "https://picsum.photos/id/239/40/40" },
-    { name: "Diana", wins: 87, avatar: "https://picsum.photos/id/240/40/40" },
-    { name: "You", wins: 76, avatar: "" },
-];
+export function Leaderboard({ games, sessions }: LeaderboardProps) {
 
-export function Leaderboard() {
+  const topGames = games.map(game => {
+    const plays = sessions.filter(s => s.gameId === game.id).length;
+    return { name: game.name, plays };
+  }).sort((a, b) => b.plays - a.plays).slice(0, 5);
+
+
+  const playerWins = sessions.flatMap(s => s.players)
+    .filter(p => p.isWinner)
+    .reduce((acc, player) => {
+        acc[player.name] = (acc[player.name] || 0) + 1;
+        return acc;
+    }, {} as Record<string, number>);
+
+  const topPlayers = Object.entries(playerWins)
+    .map(([name, wins]) => ({ name, wins, avatar: `https://picsum.photos/seed/${name}/40/40` }))
+    .sort((a, b) => b.wins - a.wins)
+    .slice(0, 5);
+
+
   return (
     <Card className="h-full">
       <CardHeader>

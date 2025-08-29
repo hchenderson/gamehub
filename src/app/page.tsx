@@ -4,8 +4,62 @@ import { PlaysOverTimeChart } from '@/components/dashboard/plays-over-time-chart
 import { Leaderboard } from '@/components/dashboard/leaderboard';
 import { RecentPlays } from '@/components/dashboard/recent-plays';
 import { BookOpen, Trophy, Users, History } from 'lucide-react';
+import { getGames, Game } from '@/services/game-service';
+import { getPlaySessions, PlaySession } from '@/services/play-session-service';
 
-export default function DashboardPage() {
+async function getDashboardStats() {
+  const [games, sessions] = await Promise.all([getGames(), getPlaySessions()]);
+
+  const totalGames = games.length;
+  const totalSessions = sessions.length;
+
+  let mostPlayedGame = { name: 'N/A', plays: 0 };
+  if (sessions.length > 0) {
+    const playCounts = sessions.reduce((acc, session) => {
+      acc[session.gameId] = (acc[session.gameId] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
+
+    const mostPlayedId = Object.keys(playCounts).reduce((a, b) =>
+      playCounts[a] > playCounts[b] ? a : b
+    );
+    const mostPlayed = games.find((g) => g.id === mostPlayedId);
+    
+    if (mostPlayed) {
+        mostPlayedGame = { name: mostPlayed.name, plays: playCounts[mostPlayedId] };
+    }
+  }
+
+  let mostWins = { name: 'N/A', wins: 0 };
+  if (sessions.length > 0) {
+     const winCounts = sessions.flatMap(s => s.players)
+        .filter(p => p.isWinner)
+        .reduce((acc, player) => {
+            acc[player.name] = (acc[player.name] || 0) + 1;
+            return acc;
+        }, {} as Record<string, number>);
+
+     if (Object.keys(winCounts).length > 0) {
+        const topPlayerName = Object.keys(winCounts).reduce((a, b) => winCounts[a] > winCounts[b] ? a : b);
+        mostWins = { name: topPlayerName, wins: winCounts[topPlayerName] };
+     }
+  }
+
+
+  return {
+    totalGames,
+    totalSessions,
+    mostPlayedGame,
+    mostWins,
+    games,
+    sessions,
+  };
+}
+
+
+export default async function DashboardPage() {
+    const { totalGames, totalSessions, mostPlayedGame, mostWins, games, sessions } = await getDashboardStats();
+
   return (
     <div className="flex min-h-screen w-full flex-col">
       <Header title="Dashboard" />
@@ -13,28 +67,26 @@ export default function DashboardPage() {
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatCard
             title="Games in Collection"
-            value="73"
+            value={totalGames.toString()}
             icon={BookOpen}
-            description="+2 this month"
           />
           <StatCard
             title="Total Sessions"
-            value="1,284"
+            value={totalSessions.toString()}
             icon={Users}
-            description="+50 this month"
           />
           <StatCard
             title="Most Wins"
-            value="You!"
+            value={mostWins.name}
             icon={Trophy}
-            description="258 wins"
+            description={`${mostWins.wins} wins`}
             valueClassName="text-lg"
           />
            <StatCard
             title="Most Played Game"
-            value="Catan"
+            value={mostPlayedGame.name}
             icon={History}
-            description="102 plays"
+            description={`${mostPlayedGame.plays} plays`}
             valueClassName="text-lg"
           />
         </div>
@@ -44,7 +96,7 @@ export default function DashboardPage() {
                 <PlaysOverTimeChart />
             </div>
             <div className="lg:col-span-3">
-                <Leaderboard />
+                <Leaderboard games={games} sessions={sessions} />
             </div>
         </div>
 
