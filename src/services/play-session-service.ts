@@ -1,5 +1,5 @@
 import { db } from "@/lib/firebase";
-import { collection, addDoc } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 
 interface Player {
   name: string;
@@ -13,6 +13,11 @@ export interface AddPlaySessionData {
   players: Player[];
 }
 
+export interface PlaySession extends AddPlaySessionData {
+    id: string;
+    playedAt: Timestamp;
+}
+
 export async function addPlaySession(sessionData: AddPlaySessionData): Promise<string> {
   try {
     const docRef = await addDoc(collection(db, "playSessions"), {
@@ -24,4 +29,18 @@ export async function addPlaySession(sessionData: AddPlaySessionData): Promise<s
     console.error("Error adding document: ", e);
     throw new Error("Could not add play session to the database.");
   }
+}
+
+export async function getPlaySessions(): Promise<PlaySession[]> {
+    try {
+        const q = query(collection(db, "playSessions"), orderBy("playedAt", "desc"));
+        const querySnapshot = await getDocs(q);
+        return querySnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({
+            id: doc.id,
+            ...(doc.data() as Omit<PlaySession, 'id'>),
+        })) as PlaySession[];
+    } catch (e) {
+        console.error("Error getting documents: ", e);
+        throw new Error("Could not retrieve play sessions from the database.");
+    }
 }
