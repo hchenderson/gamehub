@@ -1,5 +1,5 @@
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot, Timestamp } from "firebase/firestore";
 
 export interface AddGameData {
   name: string;
@@ -13,13 +13,40 @@ export interface AddGameData {
 
 export interface Game extends AddGameData {
     id: string;
+    createdAt?: string;
+    updatedAt?: string;
 }
+
+// Helper to convert Firestore data and handle Timestamps
+const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData>): Game => {
+    const data = doc.data();
+    const game: any = {
+        id: doc.id,
+        name: data.name,
+        gameMechanic: data.gameMechanic,
+        minPlayers: data.minPlayers,
+        maxPlayers: data.maxPlayers,
+        minTime: data.minTime,
+        maxTime: data.maxTime,
+        isFavorite: data.isFavorite,
+    };
+
+    if (data.createdAt && data.createdAt instanceof Timestamp) {
+        game.createdAt = data.createdAt.toDate().toISOString();
+    }
+    if (data.updatedAt && data.updatedAt instanceof Timestamp) {
+        game.updatedAt = data.updatedAt.toDate().toISOString();
+    }
+
+    return game as Game;
+}
+
 
 export async function addGame(gameData: AddGameData): Promise<string> {
     try {
         const docRef = await addDoc(collection(db, "games"), {
             ...gameData,
-            createdAt: new Date(),
+            createdAt: Timestamp.now(),
         });
         return docRef.id;
     } catch (e) {
@@ -31,10 +58,7 @@ export async function addGame(gameData: AddGameData): Promise<string> {
 export async function getGames(): Promise<Game[]> {
     try {
         const querySnapshot = await getDocs(collection(db, "games"));
-        return querySnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({
-            id: doc.id,
-            ...(doc.data() as AddGameData),
-        })) as Game[];
+        return querySnapshot.docs.map(fromFirestore);
     } catch (e) {
         console.error("Error getting documents: ", e);
         throw new Error("Could not retrieve games from the database.");
@@ -46,7 +70,7 @@ export async function updateGame(id: string, gameData: Partial<AddGameData>): Pr
         const gameRef = doc(db, "games", id);
         await updateDoc(gameRef, {
             ...gameData,
-            updatedAt: new Date(),
+            updatedAt: Timestamp.now(),
         });
     } catch (e) {
         console.error("Error updating document: ", e);
