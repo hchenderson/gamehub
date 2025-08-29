@@ -22,7 +22,7 @@ export async function addPlaySession(sessionData: AddPlaySessionData): Promise<s
   try {
     const docRef = await addDoc(collection(db, "playSessions"), {
         ...sessionData,
-        playedAt: new Date(),
+        playedAt: Timestamp.now(),
     });
     return docRef.id;
   } catch (e) {

@@ -9,6 +9,7 @@ import {
 import { getPlaySessions, PlaySession } from '@/services/play-session-service';
 import { getGames, Game } from '@/services/game-service';
 import { formatDistanceToNow } from 'date-fns';
+import { Timestamp } from 'firebase/firestore';
 
 async function getRecentPlays() {
   const [sessions, games] = await Promise.all([
@@ -22,7 +23,9 @@ async function getRecentPlays() {
     .map((session) => {
       const game = gamesMap.get(session.gameId);
       const winner = session.players.find((p) => p.isWinner);
-      const playedAtDate = session.playedAt.toDate();
+      
+      // Firestore returns a Timestamp object, which has a toDate() method.
+      const playedAtDate = (session.playedAt as Timestamp).toDate();
 
       return {
         game: game?.name || 'Unknown Game',
