@@ -83,10 +83,9 @@ async function GamesList() {
 export default function GamesPage() {
   return (
     <div className="flex min-h-screen w-full flex-col">
-      <Header />
+      <Header title="My Games" />
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
         <div className="flex items-center justify-between">
-          <h1 className="text-lg font-semibold md:text-2xl">My Games</h1>
           <div className="hidden md:block">
             <AddGameDialog />
           </div>
