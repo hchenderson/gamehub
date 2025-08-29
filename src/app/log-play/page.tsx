@@ -1,3 +1,4 @@
+
 import { Header } from '@/components/layout/header';
 import { RecordSessionDialog } from '@/components/log-play/record-session-dialog';
 import { RecentPlays } from '@/components/dashboard/recent-plays';
@@ -6,7 +7,7 @@ import { Separator } from '@/components/ui/separator';
 export default function LogPlayPage() {
   return (
     <div className="flex min-h-screen w-full flex-col">
-      <Header title="Log a Play" />
+      <Header />
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
         <div className="flex items-center justify-between">
           <h1 className="text-lg font-semibold md:text-2xl">
