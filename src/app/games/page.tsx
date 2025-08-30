@@ -34,6 +34,7 @@ function GamesList({ allGames }: { allGames: Game[] }) {
   const [mechanicFilter, setMechanicFilter] = useState('');
   const [playersFilter, setPlayersFilter] = useState('');
   const [timeFilter, setTimeFilter] = useState('');
+  const [boxColorFilter, setBoxColorFilter] = useState('');
   const [isFavoriteFilter, setIsFavoriteFilter] = useState(false);
 
   const filteredGames = useMemo(() => {
@@ -41,6 +42,9 @@ function GamesList({ allGames }: { allGames: Game[] }) {
 
     if (nameFilter) {
       games = games.filter(game => game.name.toLowerCase().includes(nameFilter.toLowerCase()));
+    }
+    if (boxColorFilter) {
+        games = games.filter(game => game.boxColor && game.boxColor.toLowerCase().includes(boxColorFilter.toLowerCase()));
     }
     if (mechanicFilter) {
       games = games.filter(game => game.gameMechanic.toLowerCase().includes(mechanicFilter.toLowerCase()));
@@ -62,7 +66,7 @@ function GamesList({ allGames }: { allGames: Game[] }) {
     }
 
     return games;
-  }, [allGames, nameFilter, mechanicFilter, playersFilter, timeFilter, isFavoriteFilter]);
+  }, [allGames, nameFilter, mechanicFilter, playersFilter, timeFilter, boxColorFilter, isFavoriteFilter]);
 
 
   if (allGames.length === 0) {
@@ -94,10 +98,14 @@ function GamesList({ allGames }: { allGames: Game[] }) {
                     </div>
                 </AccordionTrigger>
                 <AccordionContent>
-                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 p-4 border rounded-lg">
+                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 p-4 border rounded-lg">
                         <div className="space-y-2">
                             <Label htmlFor="name-filter">Game Name</Label>
                             <Input id="name-filter" placeholder="e.g. Catan" value={nameFilter} onChange={e => setNameFilter(e.target.value)} />
+                        </div>
+                         <div className="space-y-2">
+                            <Label htmlFor="color-filter">Box Color</Label>
+                            <Input id="color-filter" placeholder="e.g. Blue" value={boxColorFilter} onChange={e => setBoxColorFilter(e.target.value)} />
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="mechanic-filter">Game Mechanic</Label>
