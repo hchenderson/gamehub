@@ -1,4 +1,5 @@
 
+
 import Image from 'next/image';
 import {
   Card,
@@ -14,7 +15,7 @@ import { Header } from '@/components/layout/header';
 import { AddGameDialog } from '@/components/games/add-game-dialog';
 import { EditGameDialog } from '@/components/games/edit-game-dialog';
 import { getGames, Game } from '@/services/game-service';
-import { Users, Clock, Star } from 'lucide-react';
+import { Users, Clock, Star, Palette } from 'lucide-react';
 
 async function GamesList() {
   const games = await getGames();
@@ -67,6 +68,11 @@ async function GamesList() {
                 </span>
               </div>
             </div>
+             <div className="flex items-center gap-2 pt-2">
+                <Palette className="h-4 w-4 text-muted-foreground" />
+                <span className="text-sm">{game.boxColor}</span>
+                <div className="h-4 w-4 rounded-full border" style={{ backgroundColor: game.boxColor.toLowerCase() }} />
+              </div>
           </CardContent>
           <CardFooter className="flex-col items-start gap-2">
             <div className="flex gap-2">

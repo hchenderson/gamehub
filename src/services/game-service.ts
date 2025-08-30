@@ -10,6 +10,7 @@ export interface AddGameData {
   minTime: number;
   maxTime: number;
   isFavorite: boolean;
+  boxColor: string;
 }
 
 export interface Game extends AddGameData {
@@ -30,6 +31,7 @@ const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData>): Game => {
         minTime: data.minTime,
         maxTime: data.maxTime,
         isFavorite: data.isFavorite,
+        boxColor: data.boxColor || '',
     };
 
     if (data.createdAt && data.createdAt instanceof Timestamp) {

@@ -32,6 +32,7 @@ import { updateGame, type Game } from '@/services/game-service';
 const editGameSchema = z.object({
   name: z.string().min(1, 'Game name is required'),
   gameMechanic: z.string().min(1, 'Game mechanic is required'),
+  boxColor: z.string().min(1, 'Box color is required'),
   minPlayers: z.coerce.number().min(1, 'Must have at least 1 player'),
   maxPlayers: z.coerce.number().min(1, 'Must have at least 1 player'),
   minTime: z.coerce.number().min(1, 'Playtime must be at least 1 minute'),
@@ -58,6 +59,7 @@ export function EditGameDialog({ game }: EditGameDialogProps) {
     defaultValues: {
       name: game.name,
       gameMechanic: game.gameMechanic,
+      boxColor: game.boxColor,
       minPlayers: game.minPlayers,
       maxPlayers: game.maxPlayers,
       minTime: game.minTime,
@@ -122,6 +124,19 @@ export function EditGameDialog({ game }: EditGameDialogProps) {
                   <FormLabel>Game Mechanic</FormLabel>
                   <FormControl>
                     <Input placeholder="e.g. Deck-building" {...field} />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="boxColor"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Box Color</FormLabel>
+                  <FormControl>
+                    <Input placeholder="e.g. Blue" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
