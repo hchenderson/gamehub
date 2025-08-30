@@ -1,3 +1,4 @@
+
 import {
   Card,
   CardContent,
@@ -18,7 +19,6 @@ import {
     TabsList,
     TabsTrigger,
 } from "@/components/ui/tabs";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Game } from "@/services/game-service";
 import { PlaySession } from "@/services/play-session-service";
 
@@ -43,7 +43,7 @@ export function Leaderboard({ games, sessions }: LeaderboardProps) {
     }, {} as Record<string, number>);
 
   const topPlayers = Object.entries(playerWins)
-    .map(([name, wins]) => ({ name, wins, avatar: `https://picsum.photos/seed/${name}/40/40` }))
+    .map(([name, wins]) => ({ name, wins }))
     .sort((a, b) => b.wins - a.wins)
     .slice(0, 5);
 
@@ -89,10 +89,7 @@ export function Leaderboard({ games, sessions }: LeaderboardProps) {
                 {topPlayers.map((player) => (
                     <TableRow key={player.name}>
                         <TableCell className="font-medium flex items-center gap-3">
-                           <Avatar className="h-8 w-8">
-                                <AvatarImage src={player.avatar} alt={player.name} data-ai-hint="person portrait" />
-                                <AvatarFallback>{player.name.charAt(0)}</AvatarFallback>
-                            </Avatar>
+                           
                             {player.name}
                         </TableCell>
                         <TableCell className="text-right">{player.wins}</TableCell>

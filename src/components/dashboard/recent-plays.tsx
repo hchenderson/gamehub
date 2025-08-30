@@ -1,5 +1,4 @@
 
-import Image from 'next/image';
 import {
   Card,
   CardContent,
@@ -25,8 +24,6 @@ async function getRecentPlays() {
       const game = gamesMap.get(session.gameId);
       const winner = session.players.find((p) => p.isWinner);
       
-      // Firestore returns a Timestamp object, which has a toDate() method.
-      // The service now returns it as a Timestamp, so we can convert it here.
       const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
 
 
@@ -34,8 +31,6 @@ async function getRecentPlays() {
         game: game?.name || 'Unknown Game',
         winner: winner?.name || 'Unknown',
         date: formatDistanceToNow(playedAtDate, { addSuffix: true }),
-        image: `https://picsum.photos/seed/${game?.id || 'default'}/200/150`,
-        hint: 'board game',
       };
     })
     .slice(0, 4); // Show the 4 most recent plays
@@ -60,14 +55,6 @@ export async function RecentPlays() {
                 key={index}
                 className="flex items-center gap-4 rounded-lg border p-3 hover:bg-muted/50 transition-colors"
               >
-                <Image
-                  alt={`${play.game} cover`}
-                  className="aspect-[4/3] rounded-md object-cover"
-                  height="75"
-                  src={play.image}
-                  width="100"
-                  data-ai-hint={play.hint}
-                />
                 <div className="grid gap-1 flex-1">
                   <p className="font-semibold">{play.game}</p>
                   <p className="text-sm text-muted-foreground">
