@@ -10,6 +10,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Trophy, Gamepad2, Percent } from 'lucide-react';
+import Link from 'next/link';
 
 interface PlayerStats {
   name: string;
@@ -59,34 +60,36 @@ export default async function PlayersPage() {
         {playerStats.length > 0 ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {playerStats.map((player) => (
-              <Card key={player.name}>
-                <CardHeader>
-                  <CardTitle className="text-xl">{player.name}</CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
-                      <Trophy className="h-4 w-4 text-muted-foreground" />
-                      <span>Total Wins</span>
+              <Link href={`/players/${encodeURIComponent(player.name)}`} key={player.name} className="block hover:shadow-lg transition-shadow duration-200 rounded-lg">
+                <Card className="h-full">
+                  <CardHeader>
+                    <CardTitle className="text-xl">{player.name}</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Trophy className="h-4 w-4 text-muted-foreground" />
+                        <span>Total Wins</span>
+                      </div>
+                      <span className="font-bold">{player.totalWins}</span>
                     </div>
-                    <span className="font-bold">{player.totalWins}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
-                      <Gamepad2 className="h-4 w-4 text-muted-foreground" />
-                      <span>Total Plays</span>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Gamepad2 className="h-4 w-4 text-muted-foreground" />
+                        <span>Total Plays</span>
+                      </div>
+                      <span className="font-bold">{player.totalPlays}</span>
                     </div>
-                    <span className="font-bold">{player.totalPlays}</span>
-                  </div>
-                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm">
-                      <Percent className="h-4 w-4 text-muted-foreground" />
-                      <span>Win Rate</span>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-sm">
+                        <Percent className="h-4 w-4 text-muted-foreground" />
+                        <span>Win Rate</span>
+                      </div>
+                      <span className="font-bold">{player.winRate}%</span>
                     </div>
-                    <span className="font-bold">{player.winRate}%</span>
-                  </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+              </Link>
             ))}
           </div>
         ) : (
