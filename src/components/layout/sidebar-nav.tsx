@@ -1,8 +1,9 @@
+
 "use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Gamepad2, LayoutDashboard, Lightbulb, LogOut, PlusSquare, UserCircle } from "lucide-react";
+import { Gamepad2, LayoutDashboard, Lightbulb, LogOut, PlusSquare, UserCircle, Users } from "lucide-react";
 import {
   SidebarContent,
   SidebarHeader,
@@ -19,6 +20,7 @@ const links = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/games", label: "My Games", icon: Gamepad2 },
   { href: "/log-play", label: "Log a Play", icon: PlusSquare },
+  { href: "/players", label: "Players", icon: Users },
   { href: "/suggestions", label: "Suggestions", icon: Lightbulb },
 ];
 
