@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Gamepad2, LayoutDashboard, Lightbulb, LogOut, PlusSquare, UserCircle, Users } from "lucide-react";
+import { Gamepad2, LayoutDashboard, Lightbulb, MessageSquare, PlusSquare, Users } from "lucide-react";
 import {
   SidebarContent,
   SidebarHeader,
@@ -14,7 +14,6 @@ import {
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { AppLogo } from "@/components/icons";
-import { useSidebar } from "@/components/ui/sidebar";
 
 const links = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -24,9 +23,12 @@ const links = [
   { href: "/suggestions", label: "Suggestions", icon: Lightbulb },
 ];
 
+const secondaryLinks = [
+    { href: "/feedback", label: "Feedback", icon: MessageSquare },
+];
+
 export function SidebarNav() {
   const pathname = usePathname();
-  const { state } = useSidebar();
 
   return (
     <div className="flex h-full flex-col">
@@ -57,18 +59,20 @@ export function SidebarNav() {
       <Separator className="bg-sidebar-border" />
       <SidebarFooter>
          <SidebarMenu>
-            <SidebarMenuItem>
-                <SidebarMenuButton tooltip={{children: "Profile", side: "right", align: "center"}}>
-                    <UserCircle className="shrink-0" />
-                    <span className="truncate">Your Name</span>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
-            <SidebarMenuItem>
-                <SidebarMenuButton tooltip={{children: "Log Out", side: "right", align: "center"}}>
-                    <LogOut className="shrink-0" />
-                    <span className="truncate">Log Out</span>
-                </SidebarMenuButton>
-            </SidebarMenuItem>
+            {secondaryLinks.map((link) => (
+                <SidebarMenuItem key={link.href}>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname === link.href}
+                        tooltip={{children: link.label, side: "right", align: "center"}}
+                    >
+                        <Link href={link.href}>
+                            <link.icon className="shrink-0" />
+                            <span className="truncate">{link.label}</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            ))}
          </SidebarMenu>
       </SidebarFooter>
     </div>
