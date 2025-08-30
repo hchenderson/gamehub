@@ -48,18 +48,13 @@ export async function getPlaySessions(): Promise<PlaySession[]> {
 
 export async function getPlaySessionsByGameId(gameId: string): Promise<PlaySession[]> {
     try {
-        const q = query(
-            collection(db, "playSessions"), 
-            where("gameId", "==", gameId),
-            orderBy("playedAt", "desc")
-        );
-        const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({
-            id: doc.id,
-            ...(doc.data() as Omit<PlaySession, 'id'>),
-        })) as PlaySession[];
+        // Fetch all sessions and filter client-side to avoid composite index requirement.
+        const allSessions = await getPlaySessions();
+        const gameSessions = allSessions.filter(session => session.gameId === gameId);
+        return gameSessions;
     } catch (e) {
         console.error("Error getting documents by game ID: ", e);
         throw new Error("Could not retrieve play sessions for the specified game.");
     }
 }
+
