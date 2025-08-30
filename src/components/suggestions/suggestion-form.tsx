@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -28,12 +29,14 @@ import { getPlaySessions, type PlaySession } from '@/services/play-session-servi
 import { useToast } from '@/hooks/use-toast';
 import { Clock, Users } from 'lucide-react';
 import { Timestamp } from 'firebase/firestore';
+import { Checkbox } from '@/components/ui/checkbox';
 
 const suggestionSchema = z.object({
   gameMechanic: z.string().optional(),
   numPlayers: z.coerce.number().min(1, 'Must have at least 1 player'),
   playTime: z.coerce.number().min(1, 'Playtime must be at least 1 minute'),
   playHistory: z.enum(['least-recent', 'most-recent']),
+  isFavorite: z.boolean().default(false),
 });
 
 type SuggestionFormValues = z.infer<typeof suggestionSchema>;
@@ -50,6 +53,7 @@ export function SuggestionForm() {
       playTime: 60,
       playHistory: 'least-recent',
       gameMechanic: '',
+      isFavorite: false,
     },
   });
 
@@ -65,7 +69,8 @@ export function SuggestionForm() {
         const matchesMechanic = data.gameMechanic
           ? game.gameMechanic.toLowerCase().includes(data.gameMechanic.toLowerCase())
           : true;
-        return matchesPlayers && matchesTime && matchesMechanic;
+        const matchesFavorite = data.isFavorite ? game.isFavorite === true : true;
+        return matchesPlayers && matchesTime && matchesMechanic && matchesFavorite;
       });
 
       if (filteredGames.length === 0) {
@@ -180,6 +185,30 @@ export function SuggestionForm() {
                   )}
                 />
               </div>
+
+               <FormField
+                control={form.control}
+                name="isFavorite"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center space-x-3 space-y-0">
+                      <FormControl>
+                      <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                      />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                      <FormLabel>
+                          Favorites only
+                      </FormLabel>
+                      <FormDescription>
+                          Only show games from your favorites list.
+                      </FormDescription>
+                      </div>
+                  </FormItem>
+                )}
+              />
+
 
               <Button type="submit" disabled={isSubmitting} className="w-full md:w-auto">
                 {isSubmitting ? 'Finding Games...' : 'Get Suggestions'}
