@@ -21,7 +21,6 @@ import { AddGameDialog } from '@/components/games/add-game-dialog';
 import { EditGameDialog } from '@/components/games/edit-game-dialog';
 import { getGames, Game } from '@/services/game-service';
 import { Users, Clock, Star, Palette, SlidersHorizontal, Search } from 'lucide-react';
-import { use } from 'react';
 import {
   Accordion,
   AccordionContent,
@@ -30,8 +29,7 @@ import {
 } from "@/components/ui/accordion"
 
 
-function GamesList() {
-  const allGames = use(getGames());
+function GamesList({ allGames }: { allGames: Game[] }) {
   const [nameFilter, setNameFilter] = useState('');
   const [mechanicFilter, setMechanicFilter] = useState('');
   const [playersFilter, setPlayersFilter] = useState('');
@@ -181,14 +179,16 @@ function GamesList() {
   );
 }
 
-export default function GamesPage() {
+export default async function GamesPage() {
+  const games = await getGames();
+
   return (
     <div className="flex min-h-screen w-full flex-col">
       <Header title="My Games">
         <AddGameDialog />
       </Header>
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
-        <GamesList />
+        <GamesList allGames={games} />
       </main>
     </div>
   );
