@@ -1,5 +1,6 @@
+
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
 
 interface Player {
   name: string;
@@ -42,5 +43,23 @@ export async function getPlaySessions(): Promise<PlaySession[]> {
     } catch (e) {
         console.error("Error getting documents: ", e);
         throw new Error("Could not retrieve play sessions from the database.");
+    }
+}
+
+export async function getPlaySessionsByGameId(gameId: string): Promise<PlaySession[]> {
+    try {
+        const q = query(
+            collection(db, "playSessions"), 
+            where("gameId", "==", gameId),
+            orderBy("playedAt", "desc")
+        );
+        const querySnapshot = await getDocs(q);
+        return querySnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({
+            id: doc.id,
+            ...(doc.data() as Omit<PlaySession, 'id'>),
+        })) as PlaySession[];
+    } catch (e) {
+        console.error("Error getting documents by game ID: ", e);
+        throw new Error("Could not retrieve play sessions for the specified game.");
     }
 }

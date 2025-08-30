@@ -3,6 +3,7 @@
 
 import { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import {
   Card,
   CardContent,
@@ -175,7 +176,9 @@ function GamesList({ allGames }: { allGames: Game[] }) {
                 </CardContent>
                 <CardFooter className="flex-col items-start gap-2">
                     <div className="flex gap-2">
-                    <Button variant="outline" size="sm">View Details</Button>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/games/${game.id}`}>View Details</Link>
+                    </Button>
                     <EditGameDialog game={game} />
                     </div>
                 </CardFooter>

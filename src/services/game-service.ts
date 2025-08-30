@@ -1,6 +1,6 @@
 
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot, Timestamp, query, orderBy } from "firebase/firestore";
+import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot, Timestamp, query, orderBy, getDoc } from "firebase/firestore";
 
 export interface AddGameData {
   name: string;
@@ -20,7 +20,7 @@ export interface Game extends AddGameData {
 }
 
 // Helper to convert Firestore data and handle Timestamps
-const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData>): Game => {
+const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Game => {
     const data = doc.data();
     const game: any = {
         id: doc.id,
@@ -68,6 +68,22 @@ export async function getGames(): Promise<Game[]> {
         throw new Error("Could not retrieve games from the database.");
     }
 }
+
+export async function getGameById(id: string): Promise<Game | null> {
+    try {
+        const docRef = doc(db, "games", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return fromFirestore(docSnap);
+        } else {
+            return null;
+        }
+    } catch (e) {
+        console.error("Error getting document: ", e);
+        throw new Error("Could not retrieve game from the database.");
+    }
+}
+
 
 export async function updateGame(id: string, gameData: Partial<AddGameData>): Promise<void> {
     try {
