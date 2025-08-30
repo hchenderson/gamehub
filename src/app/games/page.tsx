@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import Image from 'next/image';
 import {
   Card,
@@ -179,13 +179,25 @@ function GamesList({ allGames }: { allGames: Game[] }) {
   );
 }
 
-export default async function GamesPage() {
-  const games = await getGames();
+
+export default function GamesPageWrapper() {
+  const [games, setGames] = useState<Game[]>([]);
+
+  useEffect(() => {
+    async function loadGames() {
+      const fetchedGames = await getGames();
+      setGames(fetchedGames);
+    }
+    loadGames();
+  }, [])
+
 
   return (
     <div className="flex min-h-screen w-full flex-col">
       <Header title="My Games">
-        <AddGameDialog />
+        <div className="ml-auto">
+            <AddGameDialog />
+        </div>
       </Header>
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
         <GamesList allGames={games} />
