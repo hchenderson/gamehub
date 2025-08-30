@@ -1,5 +1,6 @@
+
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot, Timestamp } from "firebase/firestore";
+import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot, Timestamp, query, orderBy } from "firebase/firestore";
 
 export interface AddGameData {
   name: string;
@@ -57,7 +58,8 @@ export async function addGame(gameData: AddGameData): Promise<string> {
 
 export async function getGames(): Promise<Game[]> {
     try {
-        const querySnapshot = await getDocs(collection(db, "games"));
+        const q = query(collection(db, "games"), orderBy("name"));
+        const querySnapshot = await getDocs(q);
         return querySnapshot.docs.map(fromFirestore);
     } catch (e) {
         console.error("Error getting documents: ", e);
