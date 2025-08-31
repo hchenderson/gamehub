@@ -27,7 +27,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
-import { addGame, type AddGameData } from '@/services/game-service';
+import { addOrUpdateGameAction } from '@/app/games/actions';
 
 const addGameSchema = z.object({
   name: z.string().min(1, 'Game name is required'),
@@ -67,7 +67,7 @@ export function AddGameDialog() {
   const onSubmit = async (data: AddGameFormValues) => {
     setIsSubmitting(true);
     try {
-      await addGame(data as AddGameData);
+      await addOrUpdateGameAction(data);
       toast({
         title: 'Game Added!',
         description: `${data.name} has been added to your collection.`,

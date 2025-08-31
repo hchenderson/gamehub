@@ -1,5 +1,6 @@
 
-import { Header } from '@/components/layout/header';
+
+import { Header } from '@/components/header';
 import { SuggestionForm } from '@/components/suggestions/suggestion-form';
 
 export default function SuggestionsPage() {

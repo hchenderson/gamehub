@@ -1,7 +1,8 @@
 
+
 import { getGameById, Game } from '@/services/game-service';
 import { getPlaySessionsByGameId, PlaySession } from '@/services/play-session-service';
-import { Header } from '@/components/layout/header';
+import { Header } from '@/components/header';
 import {
   Card,
   CardContent,

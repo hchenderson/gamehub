@@ -1,5 +1,6 @@
 
-import { Header } from '@/components/layout/header';
+
+import { Header } from '@/components/header';
 import { FeedbackForm } from '@/components/feedback/feedback-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { getFeedback, Feedback } from '@/services/feedback-service';

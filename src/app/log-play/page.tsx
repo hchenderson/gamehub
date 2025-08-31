@@ -1,5 +1,6 @@
 
-import { Header } from '@/components/layout/header';
+
+import { Header } from '@/components/header';
 import { RecordSessionDialog } from '@/components/log-play/record-session-dialog';
 import { RecentPlays } from '@/components/dashboard/recent-plays';
 import { Separator } from '@/components/ui/separator';

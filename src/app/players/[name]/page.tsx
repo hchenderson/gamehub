@@ -1,5 +1,6 @@
 
-import { Header } from '@/components/layout/header';
+
+import { Header } from '@/components/header';
 import { getGames, Game } from '@/services/game-service';
 import { getPlaySessions, PlaySession } from '@/services/play-session-service';
 import {
