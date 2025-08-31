@@ -30,8 +30,6 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 
-export const revalidate = 0;
-
 function GamesList({ allGames }: { allGames: Game[] }) {
   const [nameFilter, setNameFilter] = useState('');
   const [mechanicFilter, setMechanicFilter] = useState('');
@@ -193,9 +191,11 @@ function GamesList({ allGames }: { allGames: Game[] }) {
 }
 
 
-export default function GamesPageWrapper() {
+export default function GamesPage() {
   const [games, setGames] = useState<Game[]>([]);
 
+  // This is now a client component, but we'll fetch the data initially
+  // and then let the list component manage its state.
   useEffect(() => {
     async function loadGames() {
       const fetchedGames = await getGames();
