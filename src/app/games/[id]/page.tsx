@@ -18,9 +18,10 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { Badge } from '@/components/ui/badge';
-import { Users, Clock, Palette, Star, Calendar, Trophy } from 'lucide-react';
+import { Users, Clock, Palette, Star, Calendar, Trophy, Settings } from 'lucide-react';
 import { format } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
+import { EditSessionDialog } from '@/components/log-play/edit-session-dialog';
 
 interface GameDetailsPageProps {
   params: {
@@ -92,6 +93,7 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                             <TableHead><Calendar className="inline-block h-4 w-4 mr-1" />Date</TableHead>
                             <TableHead><Users className="inline-block h-4 w-4 mr-1" />Players</TableHead>
                             <TableHead><Trophy className="inline-block h-4 w-4 mr-1" />Winner</TableHead>
+                            <TableHead className="text-right"><Settings className="inline-block h-4 w-4 mr-1" />Actions</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -103,6 +105,9 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                                     <TableCell>{format(playedAtDate, 'PPP')}</TableCell>
                                     <TableCell>{session.players.map(p => p.name).join(', ')}</TableCell>
                                     <TableCell className="font-bold">{winner ? winner.name : 'N/A'}</TableCell>
+                                    <TableCell className="text-right">
+                                        <EditSessionDialog session={session} />
+                                    </TableCell>
                                 </TableRow>
                              )
                         })}

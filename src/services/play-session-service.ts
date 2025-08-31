@@ -1,6 +1,6 @@
 
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, where, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, doc, updateDoc } from "firebase/firestore";
 
 interface Player {
   name: string;
@@ -13,6 +13,11 @@ export interface AddPlaySessionData {
   playTime: number;
   players: Player[];
 }
+
+export interface UpdatePlaySessionData extends AddPlaySessionData {
+    playedAt: Timestamp;
+}
+
 
 export interface PlaySession extends AddPlaySessionData {
     id: string;
@@ -31,6 +36,20 @@ export async function addPlaySession(sessionData: AddPlaySessionData): Promise<s
     throw new Error("Could not add play session to the database.");
   }
 }
+
+export async function updatePlaySession(id: string, sessionData: Partial<UpdatePlaySessionData>): Promise<void> {
+    try {
+        const sessionRef = doc(db, "playSessions", id);
+        await updateDoc(sessionRef, {
+            ...sessionData,
+            updatedAt: Timestamp.now(),
+        });
+    } catch (e) {
+        console.error("Error updating document: ", e);
+        throw new Error("Could not update play session in the database.");
+    }
+}
+
 
 export async function getPlaySessions(): Promise<PlaySession[]> {
     try {
@@ -57,4 +76,3 @@ export async function getPlaySessionsByGameId(gameId: string): Promise<PlaySessi
         throw new Error("Could not retrieve play sessions for the specified game.");
     }
 }
-
