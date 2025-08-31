@@ -38,7 +38,14 @@ async function getRecentPlays(): Promise<RecentPlay[]> {
 
   const gamesMap = new Map<string, Game>(games.map((g) => [g.id, g]));
 
-  return sessions
+  // Ensure sessions are sorted by date, most recent first.
+  const sortedSessions = sessions.sort((a, b) => {
+    const dateA = safelyGetDate(a.playedAt).getTime();
+    const dateB = safelyGetDate(b.playedAt).getTime();
+    return dateB - dateA;
+  });
+
+  return sortedSessions
     .map((session) => {
       const game = gamesMap.get(session.gameId);
       const winner = session.players.find((p) => p.isWinner);
