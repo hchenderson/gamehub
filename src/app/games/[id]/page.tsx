@@ -23,6 +23,8 @@ import { format } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
 import { EditSessionDialog, type SerializablePlaySession } from '@/components/log-play/edit-session-dialog';
 
+export const revalidate = 0;
+
 interface GameDetailsPageProps {
   params: {
     id: string;

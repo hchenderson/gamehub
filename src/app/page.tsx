@@ -10,6 +10,8 @@ import { getPlaySessions, PlaySession } from '@/services/play-session-service';
 import { Timestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 
+export const revalidate = 0;
+
 function safelyGetDate(playedAt: any): Date {
     if (playedAt instanceof Timestamp) {
         return playedAt.toDate();

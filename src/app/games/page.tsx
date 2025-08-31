@@ -29,6 +29,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 
+export const revalidate = 0;
 
 function GamesList({ allGames }: { allGames: Game[] }) {
   const [nameFilter, setNameFilter] = useState('');

@@ -12,6 +12,8 @@ import {
 import { Trophy, Gamepad2, Percent } from 'lucide-react';
 import Link from 'next/link';
 
+export const revalidate = 0;
+
 interface PlayerStats {
   name: string;
   totalPlays: number;

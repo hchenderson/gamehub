@@ -21,6 +21,8 @@ import { StatCard } from '@/components/dashboard/stat-card';
 import { Gamepad2, Swords, Trophy, Percent, Crown, Shield } from 'lucide-react';
 import Link from 'next/link';
 
+export const revalidate = 0;
+
 interface PlayerProfilePageProps {
   params: {
     name: string;

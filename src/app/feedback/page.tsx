@@ -6,6 +6,8 @@ import { getFeedback, Feedback } from '@/services/feedback-service';
 import { formatDistanceToNow } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
 
+export const revalidate = 0;
+
 async function PastFeedback() {
     const feedbackItems = await getFeedback();
 

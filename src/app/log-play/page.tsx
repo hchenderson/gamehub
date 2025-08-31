@@ -4,6 +4,8 @@ import { RecordSessionDialog } from '@/components/log-play/record-session-dialog
 import { RecentPlays } from '@/components/dashboard/recent-plays';
 import { Separator } from '@/components/ui/separator';
 
+export const revalidate = 0;
+
 export default function LogPlayPage() {
   return (
     <div className="flex min-h-screen w-full flex-col">
