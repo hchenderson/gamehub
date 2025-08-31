@@ -37,6 +37,7 @@ import { PlusCircle, Trash2, Pencil } from 'lucide-react';
 import { getGames, type Game } from '@/services/game-service';
 import { updatePlaySession, type PlaySession } from '@/services/play-session-service';
 import { Timestamp } from 'firebase/firestore';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 const playerSchema = z.object({
   name: z.string().min(1, 'Player name is required'),
@@ -60,8 +61,8 @@ type LogPlayFormValues = z.infer<typeof logPlaySchema>;
 
 // Create a serializable version of the PlaySession for client components
 export type SerializablePlaySession = Omit<PlaySession, 'playedAt' | 'updatedAt'> & {
-  playedAt: { seconds: number; nanoseconds: number };
-  updatedAt?: { seconds: number; nanoseconds: number };
+  playedAt: string;
+  updatedAt?: string;
 };
 
 interface EditSessionDialogProps {
@@ -111,7 +112,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
   const onSubmit = async (data: LogPlayFormValues) => {
     setIsSubmitting(true);
     try {
-        const originalPlayedAt = new Timestamp(session.playedAt.seconds, session.playedAt.nanoseconds);
+        const originalPlayedAt = Timestamp.fromDate(new Date(session.playedAt));
         const updateData = {
             ...data,
             playedAt: originalPlayedAt, // Keep original playedAt timestamp
@@ -195,60 +196,64 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
 
             <div>
               <FormLabel>Players & Scores</FormLabel>
-              <div className="space-y-3 mt-2">
-                {fields.map((field, index) => (
-                  <div key={field.id} className="flex items-end gap-2 p-3 border rounded-md">
-                    <FormField
-                      control={form.control}
-                      name={`players.${index}.name`}
-                      render={({ field }) => (
-                        <FormItem className="flex-1">
-                           <FormLabel className="text-xs">Player</FormLabel>
-                          <FormControl>
-                            <Input placeholder="Player name" {...field} />
-                          </FormControl>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                    <FormField
-                      control={form.control}
-                      name={`players.${index}.score`}
-                      render={({ field }) => (
-                        <FormItem className="w-24">
-                          <FormLabel className="text-xs">Score</FormLabel>
-                          <FormControl>
-                            <Input type="number" {...field} />
-                          </FormControl>
-                           <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                     <FormField
-                      control={form.control}
-                      name={`players.${index}.isWinner`}
-                      render={({ field }) => (
-                        <FormItem className="flex flex-col items-center justify-center space-y-2">
-                          <FormLabel className="text-xs">Winner</FormLabel>
-                          <FormControl>
-                            <Checkbox
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                    <Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => remove(index)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
-                ))}
+              <ScrollArea className="h-60 rounded-md border mt-2">
+                <div className="p-4 space-y-3">
+                    {fields.map((field, index) => (
+                    <div key={field.id} className="flex items-end gap-2 p-3 border rounded-md bg-muted/50">
+                        <FormField
+                        control={form.control}
+                        name={`players.${index}.name`}
+                        render={({ field }) => (
+                            <FormItem className="flex-1">
+                            <FormLabel className="text-xs">Player</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Player name" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                        <FormField
+                        control={form.control}
+                        name={`players.${index}.score`}
+                        render={({ field }) => (
+                            <FormItem className="w-24">
+                            <FormLabel className="text-xs">Score</FormLabel>
+                            <FormControl>
+                                <Input type="number" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                        <FormField
+                        control={form.control}
+                        name={`players.${index}.isWinner`}
+                        render={({ field }) => (
+                            <FormItem className="flex flex-col items-center justify-center space-y-2">
+                            <FormLabel className="text-xs">Winner</FormLabel>
+                            <FormControl>
+                                <Checkbox
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                />
+                            </FormControl>
+                            </FormItem>
+                        )}
+                        />
+                        <Button type="button" variant="ghost" size="icon" className="h-9 w-9" onClick={() => remove(index)}>
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                    </div>
+                    ))}
+                </div>
+              </ScrollArea>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => append({ name: '', score: 0, isWinner: false })}
+                  className="mt-3"
                 >
                   <PlusCircle className="mr-2 h-4 w-4" />
                   Add Player
@@ -258,7 +263,6 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
                         <span>{form.formState.errors.players.message as string}</span>
                     )}
                  </FormMessage>
-              </div>
             </div>
 
             <DialogFooter>
