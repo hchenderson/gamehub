@@ -10,8 +10,17 @@ import { getPlaySessions, PlaySession } from '@/services/play-session-service';
 import { getGames, Game } from '@/services/game-service';
 import { formatDistanceToNow } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
+import { EditSessionDialog } from '@/components/log-play/edit-session-dialog';
 
-async function getRecentPlays() {
+interface RecentPlay {
+    gameName: string;
+    winner: string;
+    date: string;
+    session: PlaySession;
+}
+
+
+async function getRecentPlays(): Promise<RecentPlay[]> {
   const [sessions, games] = await Promise.all([
     getPlaySessions(),
     getGames(),
@@ -26,11 +35,11 @@ async function getRecentPlays() {
       
       const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
 
-
       return {
-        game: game?.name || 'Unknown Game',
+        gameName: game?.name || 'Unknown Game',
         winner: winner?.name || 'Unknown',
         date: formatDistanceToNow(playedAtDate, { addSuffix: true }),
+        session: session,
       };
     })
     .slice(0, 4); // Show the 4 most recent plays
@@ -56,7 +65,7 @@ export async function RecentPlays() {
                 className="flex items-center gap-4 rounded-lg border p-3 hover:bg-muted/50 transition-colors"
               >
                 <div className="grid gap-1 flex-1">
-                  <p className="font-semibold">{play.game}</p>
+                  <p className="font-semibold">{play.gameName}</p>
                   <p className="text-sm text-muted-foreground">
                     Winner:{' '}
                     <span className="font-medium text-foreground">
@@ -66,6 +75,9 @@ export async function RecentPlays() {
                 </div>
                 <div className="text-sm text-muted-foreground ml-auto whitespace-nowrap">
                   {play.date}
+                </div>
+                 <div className="ml-4">
+                    <EditSessionDialog session={play.session} />
                 </div>
               </div>
             ))}
