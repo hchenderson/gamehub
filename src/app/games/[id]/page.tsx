@@ -110,10 +110,7 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                         {sessions.map(session => {
                              const playedAtDate = safelyGetDate(session.playedAt);
                              const winner = session.players.find(p => p.isWinner);
-                             const serializableSession: SerializablePlaySession = {
-                               ...session,
-                               playedAt: JSON.parse(JSON.stringify(session.playedAt)),
-                             }
+                             const serializableSession: SerializablePlaySession = JSON.parse(JSON.stringify(session));
                              return (
                                 <TableRow key={session.id}>
                                     <TableCell>{format(playedAtDate, 'PPP')}</TableCell>

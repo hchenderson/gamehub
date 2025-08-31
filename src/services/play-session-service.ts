@@ -22,6 +22,7 @@ export interface UpdatePlaySessionData extends AddPlaySessionData {
 export interface PlaySession extends AddPlaySessionData {
     id: string;
     playedAt: Timestamp;
+    updatedAt?: Timestamp;
 }
 
 export async function addPlaySession(sessionData: AddPlaySessionData): Promise<string> {

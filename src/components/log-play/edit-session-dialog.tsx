@@ -59,8 +59,9 @@ const logPlaySchema = z.object({
 type LogPlayFormValues = z.infer<typeof logPlaySchema>;
 
 // Create a serializable version of the PlaySession for client components
-export type SerializablePlaySession = Omit<PlaySession, 'playedAt'> & {
+export type SerializablePlaySession = Omit<PlaySession, 'playedAt' | 'updatedAt'> & {
   playedAt: { seconds: number; nanoseconds: number };
+  updatedAt?: { seconds: number; nanoseconds: number };
 };
 
 interface EditSessionDialogProps {

@@ -44,15 +44,15 @@ async function getRecentPlays(): Promise<RecentPlay[]> {
       const winner = session.players.find((p) => p.isWinner);
       
       const playedAtDate = safelyGetDate(session.playedAt);
+      
+      // Fully serialize the session object to remove any non-plain objects
+      const serializableSession: SerializablePlaySession = JSON.parse(JSON.stringify(session));
 
       return {
         gameName: game?.name || 'Unknown Game',
         winner: winner?.name || 'Unknown',
         date: formatDistanceToNow(playedAtDate, { addSuffix: true }),
-        session: {
-            ...session,
-            playedAt: JSON.parse(JSON.stringify(session.playedAt))
-        },
+        session: serializableSession,
       };
     })
     .slice(0, 4); // Show the 4 most recent plays
