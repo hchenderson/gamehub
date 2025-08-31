@@ -10,6 +10,16 @@ import { getPlaySessions, PlaySession } from '@/services/play-session-service';
 import { Timestamp } from 'firebase/firestore';
 import { format } from 'date-fns';
 
+function safelyGetDate(playedAt: any): Date {
+    if (playedAt instanceof Timestamp) {
+        return playedAt.toDate();
+    }
+    if (playedAt && typeof playedAt.seconds === 'number' && typeof playedAt.nanoseconds === 'number') {
+        return new Timestamp(playedAt.seconds, playedAt.nanoseconds).toDate();
+    }
+    return new Date(playedAt);
+}
+
 async function getDashboardStats() {
   const [games, sessions] = await Promise.all([getGames(), getPlaySessions()]);
 
@@ -59,7 +69,7 @@ async function getDashboardStats() {
   const playsByMonthMap = new Map(playsByMonth.map(m => [m.month, m]));
 
   sessions.forEach(session => {
-    const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
+    const playedAtDate = safelyGetDate(session.playedAt);
     const month = format(playedAtDate, 'MMMM');
     if (playsByMonthMap.has(month)) {
       const current = playsByMonthMap.get(month)!;

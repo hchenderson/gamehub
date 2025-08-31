@@ -21,12 +21,22 @@ import { Badge } from '@/components/ui/badge';
 import { Users, Clock, Palette, Star, Calendar, Trophy, Settings } from 'lucide-react';
 import { format } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
-import { EditSessionDialog } from '@/components/log-play/edit-session-dialog';
+import { EditSessionDialog, type SerializablePlaySession } from '@/components/log-play/edit-session-dialog';
 
 interface GameDetailsPageProps {
   params: {
     id: string;
   };
+}
+
+function safelyGetDate(playedAt: any): Date {
+    if (playedAt instanceof Timestamp) {
+        return playedAt.toDate();
+    }
+    if (playedAt && typeof playedAt.seconds === 'number' && typeof playedAt.nanoseconds === 'number') {
+        return new Timestamp(playedAt.seconds, playedAt.nanoseconds).toDate();
+    }
+    return new Date(playedAt);
 }
 
 export default async function GameDetailsPage({ params }: GameDetailsPageProps) {
@@ -98,15 +108,19 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                     </TableHeader>
                     <TableBody>
                         {sessions.map(session => {
-                             const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
+                             const playedAtDate = safelyGetDate(session.playedAt);
                              const winner = session.players.find(p => p.isWinner);
+                             const serializableSession: SerializablePlaySession = {
+                               ...session,
+                               playedAt: JSON.parse(JSON.stringify(session.playedAt)),
+                             }
                              return (
                                 <TableRow key={session.id}>
                                     <TableCell>{format(playedAtDate, 'PPP')}</TableCell>
                                     <TableCell>{session.players.map(p => p.name).join(', ')}</TableCell>
                                     <TableCell className="font-bold">{winner ? winner.name : 'N/A'}</TableCell>
                                     <TableCell className="text-right">
-                                        <EditSessionDialog session={session} />
+                                        <EditSessionDialog session={serializableSession} />
                                     </TableCell>
                                 </TableRow>
                              )

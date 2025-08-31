@@ -58,8 +58,13 @@ const logPlaySchema = z.object({
 
 type LogPlayFormValues = z.infer<typeof logPlaySchema>;
 
+// Create a serializable version of the PlaySession for client components
+export type SerializablePlaySession = Omit<PlaySession, 'playedAt'> & {
+  playedAt: { seconds: number; nanoseconds: number };
+};
+
 interface EditSessionDialogProps {
-  session: PlaySession;
+  session: SerializablePlaySession;
 }
 
 
@@ -105,9 +110,10 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
   const onSubmit = async (data: LogPlayFormValues) => {
     setIsSubmitting(true);
     try {
+        const originalPlayedAt = new Timestamp(session.playedAt.seconds, session.playedAt.nanoseconds);
         const updateData = {
             ...data,
-            playedAt: session.playedAt, // Keep original playedAt timestamp
+            playedAt: originalPlayedAt, // Keep original playedAt timestamp
         }
         await updatePlaySession(session.id, updateData);
         toast({

@@ -10,13 +10,23 @@ import { getPlaySessions, PlaySession } from '@/services/play-session-service';
 import { getGames, Game } from '@/services/game-service';
 import { formatDistanceToNow } from 'date-fns';
 import { Timestamp } from 'firebase/firestore';
-import { EditSessionDialog } from '@/components/log-play/edit-session-dialog';
+import { EditSessionDialog, type SerializablePlaySession } from '@/components/log-play/edit-session-dialog';
 
 interface RecentPlay {
     gameName: string;
     winner: string;
     date: string;
-    session: PlaySession;
+    session: SerializablePlaySession;
+}
+
+function safelyGetDate(playedAt: any): Date {
+    if (playedAt instanceof Timestamp) {
+        return playedAt.toDate();
+    }
+    if (playedAt && typeof playedAt.seconds === 'number' && typeof playedAt.nanoseconds === 'number') {
+        return new Timestamp(playedAt.seconds, playedAt.nanoseconds).toDate();
+    }
+    return new Date(playedAt);
 }
 
 
@@ -33,13 +43,16 @@ async function getRecentPlays(): Promise<RecentPlay[]> {
       const game = gamesMap.get(session.gameId);
       const winner = session.players.find((p) => p.isWinner);
       
-      const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
+      const playedAtDate = safelyGetDate(session.playedAt);
 
       return {
         gameName: game?.name || 'Unknown Game',
         winner: winner?.name || 'Unknown',
         date: formatDistanceToNow(playedAtDate, { addSuffix: true }),
-        session: session,
+        session: {
+            ...session,
+            playedAt: JSON.parse(JSON.stringify(session.playedAt))
+        },
       };
     })
     .slice(0, 4); // Show the 4 most recent plays
