@@ -11,6 +11,7 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarFooter,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { AppLogo } from "@/components/icons";
@@ -29,6 +30,11 @@ const secondaryLinks = [
 
 export function SidebarNav() {
   const pathname = usePathname();
+  const { setOpenMobile } = useSidebar();
+
+  const handleLinkClick = () => {
+    setOpenMobile(false);
+  };
 
   return (
     <div className="flex h-full flex-col">
@@ -46,6 +52,7 @@ export function SidebarNav() {
                 asChild
                 isActive={pathname === link.href || (link.href !== "/" && pathname.startsWith(link.href))}
                 tooltip={{children: link.label, side: "right", align: "center"}}
+                onClick={handleLinkClick}
               >
                 <Link href={link.href}>
                   <link.icon className="shrink-0" />
@@ -65,6 +72,7 @@ export function SidebarNav() {
                         asChild
                         isActive={pathname === link.href}
                         tooltip={{children: link.label, side: "right", align: "center"}}
+                        onClick={handleLinkClick}
                     >
                         <Link href={link.href}>
                             <link.icon className="shrink-0" />
