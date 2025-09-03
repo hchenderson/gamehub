@@ -1,6 +1,9 @@
 
+'use server';
+
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, where, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, doc, updateDoc } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, where, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
+import { revalidatePath } from "next/cache";
 
 interface Player {
   name: string;
@@ -31,6 +34,7 @@ export async function addPlaySession(sessionData: AddPlaySessionData): Promise<s
         ...sessionData,
         playedAt: Timestamp.now(),
     });
+    revalidatePath('/', 'layout');
     return docRef.id;
   } catch (e) {
     console.error("Error adding document: ", e);
@@ -45,9 +49,30 @@ export async function updatePlaySession(id: string, sessionData: Partial<UpdateP
             ...sessionData,
             updatedAt: Timestamp.now(),
         });
+        revalidatePath('/', 'layout');
     } catch (e) {
         console.error("Error updating document: ", e);
         throw new Error("Could not update play session in the database.");
+    }
+}
+
+export async function deletePlaySession(id: string): Promise<void> {
+    try {
+        const sessionRef = doc(db, "playSessions", id);
+        await deleteDoc(sessionRef);
+    } catch (e) {
+        console.error("Error deleting document: ", e);
+        throw new Error("Could not delete play session from the database.");
+    }
+}
+
+export async function deletePlaySessionAction(sessionId: string) {
+    try {
+        await deletePlaySession(sessionId);
+        revalidatePath('/', 'layout'); // Revalidate all paths
+    } catch (error) {
+        console.error('Error in deletePlaySessionAction:', error);
+        throw new Error('Failed to delete session. Please try again.');
     }
 }
 

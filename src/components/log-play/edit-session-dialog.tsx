@@ -38,6 +38,8 @@ import { getGames, type Game } from '@/services/game-service';
 import { updatePlaySession, type PlaySession } from '@/services/play-session-service';
 import { Timestamp } from 'firebase/firestore';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { DeleteSessionDialog } from './delete-session-dialog';
+
 
 const playerSchema = z.object({
   name: z.string().min(1, 'Player name is required'),
@@ -265,7 +267,8 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
                  </FormMessage>
             </div>
 
-            <DialogFooter>
+            <DialogFooter className="justify-between">
+              <DeleteSessionDialog sessionId={session.id} onClose={() => setOpen(false)} />
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Saving...' : 'Save Changes'}
               </Button>

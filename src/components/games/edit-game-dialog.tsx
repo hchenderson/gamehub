@@ -29,6 +29,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { type Game } from '@/services/game-service';
 import { addOrUpdateGameAction } from '@/app/games/actions';
+import { DeleteGameDialog } from '@/components/games/delete-game-dialog';
 
 const editGameSchema = z.object({
   name: z.string().min(1, 'Game name is required'),
@@ -222,10 +223,11 @@ export function EditGameDialog({ game }: EditGameDialogProps) {
               )}
             />
 
-            <DialogFooter>
+            <DialogFooter className="justify-between">
+              <DeleteGameDialog game={game} onClose={() => setOpen(false)} />
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Saving...' : 'Save Changes'}
-                </Button>
+              </Button>
             </DialogFooter>
           </form>
         </Form>

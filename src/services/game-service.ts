@@ -1,6 +1,6 @@
 
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot, Timestamp, query, orderBy, getDoc } from "firebase/firestore";
+import { collection, addDoc, getDocs, doc, updateDoc, DocumentData, QueryDocumentSnapshot, Timestamp, query, orderBy, getDoc, deleteDoc } from "firebase/firestore";
 
 export interface AddGameData {
   name: string;
@@ -95,5 +95,17 @@ export async function updateGame(id: string, gameData: Partial<AddGameData>): Pr
     } catch (e) {
         console.error("Error updating document: ", e);
         throw new Error("Could not update game in the database.");
+    }
+}
+
+export async function deleteGame(id: string): Promise<void> {
+    try {
+        // Here you might also want to delete associated play sessions
+        // For now, we'll just delete the game itself.
+        const gameRef = doc(db, "games", id);
+        await deleteDoc(gameRef);
+    } catch (e) {
+        console.error("Error deleting document: ", e);
+        throw new Error("Could not delete game from the database.");
     }
 }
