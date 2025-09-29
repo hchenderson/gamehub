@@ -1,0 +1,21 @@
+{
+  "name": "BoardGame Hub",
+  "short_name": "BoardGame Hub",
+  "description": "An application to track your board game play sessions and collection.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f5f4",
+  "theme_color": "#95C5C5",
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
