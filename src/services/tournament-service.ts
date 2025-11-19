@@ -12,9 +12,14 @@ export interface AddTournamentData {
   status: 'Active' | 'Completed';
 }
 
-export interface Tournament extends AddTournamentData {
+export interface TournamentFromServer extends AddTournamentData {
     id: string;
     createdAt: Timestamp;
+}
+
+export interface Tournament extends AddTournamentData {
+    id: string;
+    createdAt: string; // ISO string
 }
 
 const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tournament => {
@@ -25,7 +30,7 @@ const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData):
         gameIds: data.gameIds || [],
         playerNames: data.playerNames || [],
         status: data.status,
-        createdAt: data.createdAt,
+        createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
     } as Tournament;
 }
 
@@ -104,4 +109,3 @@ export async function completeTournamentAction(tournamentId: string) {
         throw new Error('Failed to complete tournament. Please try again.');
     }
 }
-

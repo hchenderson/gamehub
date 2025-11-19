@@ -22,6 +22,7 @@ import { Badge } from '@/components/ui/badge';
 import { Trophy, Gamepad2, Percent, Users, Calendar, Crown } from 'lucide-react';
 import { format } from 'date-fns';
 import { CompleteTournamentDialog } from '@/components/tournaments/complete-tournament-dialog';
+import { Timestamp } from 'firebase/firestore';
 
 export const revalidate = 0;
 
@@ -174,6 +175,7 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
                         <div className="space-y-4">
                             {sessions.map(session => {
                                 const winner = session.players.find(p => p.isWinner);
+                                const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
                                 return (
                                     <div key={session.id} className="flex items-center gap-4 rounded-lg border p-3">
                                         <div className="flex-1">
@@ -181,7 +183,7 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
                                             <p className="text-sm text-muted-foreground">Winner: {winner?.name || 'N/A'}</p>
                                         </div>
                                         <div className="text-sm text-muted-foreground">
-                                            {format(session.playedAt.toDate(), 'PPP')}
+                                            {format(playedAtDate, 'PPP')}
                                         </div>
                                     </div>
                                 );

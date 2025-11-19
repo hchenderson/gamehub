@@ -49,7 +49,7 @@ export function TournamentList({ tournaments, games }: TournamentListProps) {
                     </Badge>
                 </div>
                 <CardDescription>
-                    {tournament.gameIds.map(id => gamesMap.get(id)).join(', ')}
+                    {tournament.gameIds.map(id => gamesMap.get(id) || 'Unknown').join(', ')}
                 </CardDescription>
             </CardHeader>
             <CardContent>
