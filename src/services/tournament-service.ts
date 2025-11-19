@@ -41,6 +41,7 @@ export async function addTournament(tournamentData: AddTournamentData): Promise<
         createdAt: Timestamp.now(),
     });
     revalidatePath('/tournaments');
+    revalidatePath('/tournaments', 'layout');
     return docRef.id;
   } catch (e) {
     console.error("Error adding tournament: ", e);
@@ -107,5 +108,14 @@ export async function completeTournamentAction(tournamentId: string) {
     } catch (error) {
         console.error('Error completing tournament:', error);
         throw new Error('Failed to complete tournament. Please try again.');
+    }
+}
+
+export async function editTournamentAction(tournamentId: string, data: Omit<AddTournamentData, 'status'>) {
+    try {
+        await updateTournament(tournamentId, data);
+    } catch (error) {
+        console.error('Error editing tournament:', error);
+        throw new Error('Failed to edit tournament. Please try again.');
     }
 }

@@ -1,7 +1,7 @@
 
 import { Header } from '@/components/header';
 import { getTournamentById, Tournament } from '@/services/tournament-service';
-import { getPlaySessionsByTournamentId, PlaySession } from '@/services/play-session-service';
+import { getPlaySessions, getPlaySessionsByTournamentId, PlaySession } from '@/services/play-session-service';
 import { getGames, Game } from '@/services/game-service';
 import {
   Card,
@@ -23,6 +23,7 @@ import { Trophy, Gamepad2, Percent, Users, Calendar, Crown } from 'lucide-react'
 import { format } from 'date-fns';
 import { CompleteTournamentDialog } from '@/components/tournaments/complete-tournament-dialog';
 import { Timestamp } from 'firebase/firestore';
+import { EditTournamentDialog } from '@/components/tournaments/edit-tournament-dialog';
 
 export const revalidate = 0;
 
@@ -37,6 +38,19 @@ interface PlayerStats {
   plays: number;
   wins: number;
   winRate: number;
+}
+
+async function getPlayers() {
+    const sessions = await getPlaySessions();
+    const playerSet = new Set<string>();
+    sessions.forEach(session => {
+        session.players.forEach(player => {
+            if (player.name) {
+                playerSet.add(player.name);
+            }
+        });
+    });
+    return Array.from(playerSet).sort();
 }
 
 function calculateLeaderboard(sessions: PlaySession[], playerNames: string[]): PlayerStats[] {
@@ -80,9 +94,10 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
     );
   }
 
-  const [sessions, games] = await Promise.all([
+  const [sessions, games, allPlayers] = await Promise.all([
       getPlaySessionsByTournamentId(tournament.id),
-      getGames()
+      getGames(),
+      getPlayers()
   ]);
 
   const gamesMap = new Map(games.map(g => [g.id, g.name]));
@@ -93,7 +108,8 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
     <div className="flex min-h-screen w-full flex-col">
       <Header title={tournament.name}>
         {tournament.status === 'Active' && (
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <EditTournamentDialog tournament={tournament} allGames={games} allPlayers={allPlayers} />
             <CompleteTournamentDialog tournamentId={tournament.id} />
           </div>
         )}
