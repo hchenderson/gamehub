@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Gamepad2, LayoutDashboard, Lightbulb, MessageSquare, PlusSquare, Users } from "lucide-react";
+import { Gamepad2, LayoutDashboard, Lightbulb, MessageSquare, PlusSquare, Users, Swords } from "lucide-react";
 import {
   SidebarContent,
   SidebarHeader,
@@ -21,6 +21,7 @@ const links = [
   { href: "/games", label: "My Games", icon: Gamepad2 },
   { href: "/log-play", label: "Log a Play", icon: PlusSquare },
   { href: "/players", label: "Players", icon: Users },
+  { href: "/tournaments", label: "Tournaments", icon: Swords },
   { href: "/suggestions", label: "Suggestions", icon: Lightbulb },
 ];
 
@@ -40,7 +41,7 @@ export function SidebarNav() {
     <div className="flex h-full flex-col">
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-3 p-3">
-            <AppLogo className="h-8 w-8 text-primary" />
+            <AppLogo className="h-8 w-8" />
             <span className="text-xl font-headline font-semibold text-sidebar-foreground transition-opacity duration-200 group-data-[state=collapsed]:opacity-0">BoardGame Hub</span>
         </div>
       </SidebarHeader>
