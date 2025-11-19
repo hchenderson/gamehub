@@ -19,8 +19,9 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { Badge } from '@/components/ui/badge';
-import { Trophy, Gamepad2, Percent, Users, Calendar } from 'lucide-react';
+import { Trophy, Gamepad2, Percent, Users, Calendar, Crown } from 'lucide-react';
 import { format } from 'date-fns';
+import { CompleteTournamentDialog } from '@/components/tournaments/complete-tournament-dialog';
 
 export const revalidate = 0;
 
@@ -85,10 +86,17 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
 
   const gamesMap = new Map(games.map(g => [g.id, g.name]));
   const leaderboard = calculateLeaderboard(sessions, tournament.playerNames);
+  const winner = leaderboard.length > 0 ? leaderboard[0] : null;
 
   return (
     <div className="flex min-h-screen w-full flex-col">
-      <Header title={tournament.name} />
+      <Header title={tournament.name}>
+        {tournament.status === 'Active' && (
+          <div className="ml-auto">
+            <CompleteTournamentDialog tournamentId={tournament.id} />
+          </div>
+        )}
+      </Header>
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
         <Card>
             <CardHeader>
@@ -99,15 +107,29 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
                     </Badge>
                 </div>
                 <CardDescription>
-                    Games: {tournament.gameIds.map(id => gamesMap.get(id)).join(', ')}
+                    Games: {tournament.gameIds.map(id => gamesMap.get(id) || 'Unknown').join(', ')}
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <h4 className="text-sm font-medium mb-2">Players</h4>
-                <div className="flex flex-wrap gap-2">
-                    {tournament.playerNames.map(name => (
-                        <Badge key={name} variant="outline">{name}</Badge>
-                    ))}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <h4 className="text-sm font-medium mb-2">Players</h4>
+                        <div className="flex flex-wrap gap-2">
+                            {tournament.playerNames.map(name => (
+                                <Badge key={name} variant="outline">{name}</Badge>
+                            ))}
+                        </div>
+                    </div>
+                     {tournament.status === 'Completed' && winner && (
+                        <div className="bg-yellow-100/50 dark:bg-yellow-900/20 p-4 rounded-lg text-center">
+                            <h4 className="text-lg font-bold text-yellow-600 dark:text-yellow-400 flex items-center justify-center gap-2">
+                                <Crown className="h-6 w-6" />
+                                Tournament Champion
+                            </h4>
+                            <p className="text-2xl font-headline mt-1">{winner.name}</p>
+                            <p className="text-sm text-muted-foreground">{winner.wins} Wins, {winner.winRate}% Win Rate</p>
+                        </div>
+                    )}
                 </div>
             </CardContent>
         </Card>
@@ -129,8 +151,8 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {leaderboard.map(player => (
-                                <TableRow key={player.name}>
+                            {leaderboard.map((player, index) => (
+                                <TableRow key={player.name} className={tournament.status === 'Completed' && index === 0 ? 'bg-green-100/50 dark:bg-green-900/20' : ''}>
                                     <TableCell className="font-medium">{player.name}</TableCell>
                                     <TableCell className="text-center">{player.wins}</TableCell>
                                     <TableCell className="text-center">{player.plays}</TableCell>

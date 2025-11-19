@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, where, doc, getDoc } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, where, doc, getDoc, updateDoc } from "firebase/firestore";
 import { revalidatePath } from "next/cache";
 
 export interface AddTournamentData {
@@ -43,6 +43,19 @@ export async function addTournament(tournamentData: AddTournamentData): Promise<
   }
 }
 
+export async function updateTournament(id: string, data: Partial<AddTournamentData>): Promise<void> {
+    try {
+        const tournamentRef = doc(db, "tournaments", id);
+        await updateDoc(tournamentRef, data);
+        revalidatePath(`/tournaments/${id}`);
+        revalidatePath('/tournaments');
+    } catch (e) {
+        console.error("Error updating tournament: ", e);
+        throw new Error("Could not update tournament in the database.");
+    }
+}
+
+
 export async function getTournaments(): Promise<Tournament[]> {
     try {
         const q = query(collection(db, "tournaments"), orderBy("createdAt", "desc"));
@@ -82,3 +95,13 @@ export async function getTournamentById(id: string): Promise<Tournament | null> 
         throw new Error("Could not retrieve tournament from the database.");
     }
 }
+
+export async function completeTournamentAction(tournamentId: string) {
+    try {
+        await updateTournament(tournamentId, { status: 'Completed' });
+    } catch (error) {
+        console.error('Error completing tournament:', error);
+        throw new Error('Failed to complete tournament. Please try again.');
+    }
+}
+
