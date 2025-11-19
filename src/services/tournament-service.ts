@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, where, doc, getDoc, updateDoc } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, where, doc, getDoc, updateDoc, deleteDoc } from "firebase/firestore";
 import { revalidatePath } from "next/cache";
 
 export interface AddTournamentData {
@@ -58,6 +58,16 @@ export async function updateTournament(id: string, data: Partial<AddTournamentDa
     } catch (e) {
         console.error("Error updating tournament: ", e);
         throw new Error("Could not update tournament in the database.");
+    }
+}
+
+export async function deleteTournament(id: string): Promise<void> {
+    try {
+        const tournamentRef = doc(db, "tournaments", id);
+        await deleteDoc(tournamentRef);
+    } catch (e) {
+        console.error("Error deleting document: ", e);
+        throw new Error("Could not delete tournament from the database.");
     }
 }
 
@@ -117,5 +127,16 @@ export async function editTournamentAction(tournamentId: string, data: Omit<AddT
     } catch (error) {
         console.error('Error editing tournament:', error);
         throw new Error('Failed to edit tournament. Please try again.');
+    }
+}
+
+export async function deleteTournamentAction(tournamentId: string) {
+    try {
+        await deleteTournament(tournamentId);
+        revalidatePath('/tournaments');
+        revalidatePath('/');
+    } catch (error) {
+        console.error('Error in deleteTournamentAction:', error);
+        throw new Error('Failed to delete tournament. Please try again.');
     }
 }

@@ -29,6 +29,8 @@ import { editTournamentAction, type Tournament } from '@/services/tournament-ser
 import { Game } from '@/services/game-service';
 import { MultiSelect } from '@/components/ui/multi-select';
 import { Pencil } from 'lucide-react';
+import { DeleteTournamentDialog } from './delete-tournament-dialog';
+import { useRouter } from 'next/navigation';
 
 const tournamentSchema = z.object({
   name: z.string().min(3, 'Tournament name must be at least 3 characters long'),
@@ -48,6 +50,7 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<TournamentFormValues>({
     resolver: zodResolver(tournamentSchema),
@@ -78,6 +81,11 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
       setIsSubmitting(false);
     }
   };
+
+  const onDialogClose = () => {
+    setOpen(false);
+    router.push('/tournaments');
+  }
 
   const gameOptions = allGames.map(game => ({ value: game.id, label: game.name }));
   const playerOptions = allPlayers.map(player => ({ value: player, label: player }));
@@ -144,7 +152,8 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
                 </FormItem>
               )}
             />
-            <DialogFooter>
+            <DialogFooter className="justify-between">
+              <DeleteTournamentDialog tournament={tournament} onClose={onDialogClose} />
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Saving...' : 'Save Changes'}
               </Button>
