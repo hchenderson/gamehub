@@ -106,16 +106,8 @@ export async function getPlaySessionsByGameId(gameId: string): Promise<PlaySessi
 
 export async function getPlaySessionsByTournamentId(tournamentId: string): Promise<PlaySession[]> {
     try {
-        const q = query(
-            collection(db, "playSessions"),
-            where("tournamentId", "==", tournamentId),
-            orderBy("playedAt", "desc")
-        );
-        const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({
-            id: doc.id,
-            ...(doc.data() as Omit<PlaySession, 'id'>),
-        })) as PlaySession[];
+        const allSessions = await getPlaySessions();
+        return allSessions.filter(session => session.tournamentId === tournamentId);
     } catch (e) {
         console.error("Error getting documents by tournament ID: ", e);
         throw new Error("Could not retrieve play sessions for the specified tournament.");
