@@ -11,6 +11,7 @@ import {
   CommandGroup,
   CommandInput,
   CommandItem,
+  CommandList,
 } from "@/components/ui/command";
 import {
   Popover,
@@ -18,7 +19,6 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 
 export type MultiSelectOption = {
   value: string;
@@ -86,7 +86,7 @@ export function MultiSelect({
         <Command>
           <CommandInput placeholder="Search..." />
           <CommandEmpty>No options found.</CommandEmpty>
-          <ScrollArea className="max-h-60">
+          <CommandList>
             <CommandGroup>
               {options.map((option) => (
                 <CommandItem
@@ -110,7 +110,7 @@ export function MultiSelect({
                 </CommandItem>
               ))}
             </CommandGroup>
-          </ScrollArea>
+          </CommandList>
         </Command>
       </PopoverContent>
     </Popover>
