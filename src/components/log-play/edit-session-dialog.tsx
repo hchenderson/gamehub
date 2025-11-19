@@ -36,6 +36,7 @@ import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Trash2, Pencil } from 'lucide-react';
 import { getGames, type Game } from '@/services/game-service';
 import { updatePlaySession, type PlaySession } from '@/services/play-session-service';
+import { getActiveTournaments, type Tournament } from '@/services/tournament-service';
 import { Timestamp } from 'firebase/firestore';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DeleteSessionDialog } from './delete-session-dialog';
@@ -51,6 +52,7 @@ const logPlaySchema = z.object({
   gameId: z.string().min(1, 'Please select a game'),
   playTime: z.coerce.number().min(1, 'Playtime must be at least 1 minute'),
   players: z.array(playerSchema).min(1, 'At least one player is required'),
+  tournamentId: z.string().optional(),
 }).refine(data => {
     const winnerCount = data.players.filter(p => p.isWinner).length;
     return winnerCount >= 1;
@@ -76,24 +78,29 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [games, setGames] = useState<Game[]>([]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
     if (open) {
-      const fetchGames = async () => {
+      const fetchData = async () => {
         try {
-          const fetchedGames = await getGames();
+          const [fetchedGames, fetchedTournaments] = await Promise.all([
+            getGames(),
+            getActiveTournaments(),
+          ]);
           setGames(fetchedGames);
+          setTournaments(fetchedTournaments);
         } catch (error) {
           toast({
             variant: "destructive",
-            title: 'Error Fetching Games',
-            description: 'Could not load your game collection. Please try again.',
+            title: 'Error Fetching Data',
+            description: 'Could not load games or tournaments. Please try again.',
           });
-          console.error("Error fetching games: ", error);
+          console.error("Error fetching data: ", error);
         }
       };
-      fetchGames();
+      fetchData();
     }
   }, [open, toast]);
 
@@ -103,6 +110,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
       gameId: session.gameId,
       playTime: session.playTime,
       players: session.players,
+      tournamentId: session.tournamentId || '',
     },
   });
 
@@ -195,6 +203,29 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
                 )}
                 />
             </div>
+             <FormField
+              control={form.control}
+              name="tournamentId"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tournament (Optional)</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select a tournament" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value="">None</SelectItem>
+                      {tournaments.map(tournament => (
+                        <SelectItem key={tournament.id} value={tournament.id}>{tournament.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
 
             <div>
               <FormLabel>Players & Scores</FormLabel>

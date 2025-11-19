@@ -2,7 +2,7 @@
 'use server';
 
 import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot } from "firebase/firestore";
+import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, where, doc, getDoc } from "firebase/firestore";
 import { revalidatePath } from "next/cache";
 
 export interface AddTournamentData {
@@ -17,7 +17,7 @@ export interface Tournament extends AddTournamentData {
     createdAt: Timestamp;
 }
 
-const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData>): Tournament => {
+const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tournament => {
     const data = doc.data();
     return {
         id: doc.id,
@@ -51,5 +51,34 @@ export async function getTournaments(): Promise<Tournament[]> {
     } catch (e) {
         console.error("Error getting tournaments: ", e);
         throw new Error("Could not retrieve tournaments from the database.");
+    }
+}
+
+export async function getActiveTournaments(): Promise<Tournament[]> {
+    try {
+        const q = query(
+            collection(db, "tournaments"),
+            where("status", "==", "Active"),
+            orderBy("createdAt", "desc")
+        );
+        const querySnapshot = await getDocs(q);
+        return querySnapshot.docs.map(fromFirestore);
+    } catch (e) {
+        console.error("Error getting active tournaments: ", e);
+        throw new Error("Could not retrieve active tournaments from the database.");
+    }
+}
+
+export async function getTournamentById(id: string): Promise<Tournament | null> {
+    try {
+        const docRef = doc(db, "tournaments", id);
+        const docSnap = await getDoc(docRef);
+        if (docSnap.exists()) {
+            return fromFirestore(docSnap);
+        }
+        return null;
+    } catch (e) {
+        console.error("Error getting tournament by ID: ", e);
+        throw new Error("Could not retrieve tournament from the database.");
     }
 }

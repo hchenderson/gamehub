@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { CreateTournamentDialog } from './create-tournament-dialog';
+import Link from 'next/link';
 
 interface TournamentListProps {
   tournaments: Tournament[];
@@ -39,29 +39,31 @@ export function TournamentList({ tournaments, games }: TournamentListProps) {
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
       {tournaments.map(tournament => (
-        <Card key={tournament.id}>
-          <CardHeader>
-            <div className="flex items-start justify-between">
-                <CardTitle>{tournament.name}</CardTitle>
-                <Badge variant={tournament.status === 'Active' ? 'default' : 'secondary'}>
-                    {tournament.status}
-                </Badge>
-            </div>
-            <CardDescription>
-                {tournament.gameIds.map(id => gamesMap.get(id)).join(', ')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div>
-              <h4 className="text-sm font-medium mb-2">Players</h4>
-              <div className="flex flex-wrap gap-1">
-                {tournament.playerNames.map(name => (
-                  <Badge key={name} variant="outline">{name}</Badge>
-                ))}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <Link href={`/tournaments/${tournament.id}`} key={tournament.id} className="block hover:shadow-lg transition-shadow duration-200 rounded-lg">
+            <Card className="h-full">
+            <CardHeader>
+                <div className="flex items-start justify-between">
+                    <CardTitle>{tournament.name}</CardTitle>
+                    <Badge variant={tournament.status === 'Active' ? 'default' : 'secondary'}>
+                        {tournament.status}
+                    </Badge>
+                </div>
+                <CardDescription>
+                    {tournament.gameIds.map(id => gamesMap.get(id)).join(', ')}
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div>
+                <h4 className="text-sm font-medium mb-2">Players</h4>
+                <div className="flex flex-wrap gap-1">
+                    {tournament.playerNames.map(name => (
+                    <Badge key={name} variant="outline">{name}</Badge>
+                    ))}
+                </div>
+                </div>
+            </CardContent>
+            </Card>
+        </Link>
       ))}
     </div>
   );
