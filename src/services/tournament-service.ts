@@ -85,13 +85,9 @@ export async function getTournaments(): Promise<Tournament[]> {
 
 export async function getActiveTournaments(): Promise<Tournament[]> {
     try {
-        const q = query(
-            collection(db, "tournaments"),
-            where("status", "==", "Active"),
-            orderBy("createdAt", "desc")
-        );
-        const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map(fromFirestore);
+        // Fetch all and filter on the server to avoid composite index requirement
+        const allTournaments = await getTournaments();
+        return allTournaments.filter(t => t.status === 'Active');
     } catch (e) {
         console.error("Error getting active tournaments: ", e);
         throw new Error("Could not retrieve active tournaments from the database.");
