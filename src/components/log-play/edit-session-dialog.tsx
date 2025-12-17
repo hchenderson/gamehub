@@ -110,7 +110,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
       gameId: session.gameId,
       playTime: session.playTime,
       players: session.players,
-      tournamentId: session.tournamentId || '',
+      tournamentId: session.tournamentId || 'none',
     },
   });
 
@@ -126,6 +126,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
         const updateData = {
             ...data,
             playedAt: originalPlayedAt, // Keep original playedAt timestamp
+            tournamentId: data.tournamentId === 'none' ? undefined : data.tournamentId,
         }
         await updatePlaySession(session.id, updateData);
         toast({
@@ -216,7 +217,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="none">None</SelectItem>
                       {tournaments.map(tournament => (
                         <SelectItem key={tournament.id} value={tournament.id}>{tournament.name}</SelectItem>
                       ))}

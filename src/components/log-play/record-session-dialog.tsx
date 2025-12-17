@@ -95,7 +95,7 @@ export function RecordSessionDialog() {
       gameId: '',
       playTime: 60,
       players: [{ name: '', score: 0, isWinner: false }],
-      tournamentId: '',
+      tournamentId: 'none',
     },
   });
 
@@ -107,7 +107,11 @@ export function RecordSessionDialog() {
   const onSubmit = async (data: LogPlayFormValues) => {
     setIsSubmitting(true);
     try {
-        await addPlaySession(data as AddPlaySessionData);
+        const submissionData = {
+            ...data,
+            tournamentId: data.tournamentId === 'none' ? undefined : data.tournamentId,
+        };
+        await addPlaySession(submissionData as AddPlaySessionData);
         toast({
             title: 'Session Logged!',
             description: `Your play of ${games.find(g => g.id === data.gameId)?.name} has been recorded.`,
@@ -194,7 +198,7 @@ export function RecordSessionDialog() {
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="none">None</SelectItem>
                       {tournaments.map(tournament => (
                         <SelectItem key={tournament.id} value={tournament.id}>{tournament.name}</SelectItem>
                       ))}
