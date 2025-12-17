@@ -4,6 +4,8 @@
 import { db } from "@/lib/firebase";
 import { collection, addDoc, getDocs, query, where, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, doc, updateDoc, deleteDoc } from "firebase/firestore";
 import { revalidatePath } from "next/cache";
+import { getGames } from "./game-service";
+import { getActiveTournaments } from "./tournament-service";
 
 interface Player {
   name: string;
@@ -106,10 +108,28 @@ export async function getPlaySessionsByGameId(gameId: string): Promise<PlaySessi
 
 export async function getPlaySessionsByTournamentId(tournamentId: string): Promise<PlaySession[]> {
     try {
-        const allSessions = await getPlaySessions();
-        return allSessions.filter(session => session.tournamentId === tournamentId);
+        const q = query(collection(db, "playSessions"), where("tournamentId", "==", tournamentId), orderBy("playedAt", "desc"));
+        const querySnapshot = await getDocs(q);
+        return querySnapshot.docs.map((doc: QueryDocumentSnapshot<DocumentData>) => ({
+            id: doc.id,
+            ...(doc.data() as Omit<PlaySession, 'id'>),
+        })) as PlaySession[];
     } catch (e) {
         console.error("Error getting documents by tournament ID: ", e);
         throw new Error("Could not retrieve play sessions for the specified tournament.");
+    }
+}
+
+
+export async function getGamesAndTournamentsForSession() {
+    try {
+        const [games, tournaments] = await Promise.all([
+            getGames(),
+            getActiveTournaments()
+        ]);
+        return { games, tournaments };
+    } catch (error) {
+        console.error('Error fetching games and tournaments for session form', error);
+        throw new Error('Failed to fetch data for session form.');
     }
 }

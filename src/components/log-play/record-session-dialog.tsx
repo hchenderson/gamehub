@@ -34,10 +34,11 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Trash2 } from 'lucide-react';
-import { getGames, type Game } from '@/services/game-service';
-import { addPlaySession, type AddPlaySessionData } from '@/services/play-session-service';
-import { getActiveTournaments, type Tournament } from '@/services/tournament-service';
+import { type Game } from '@/services/game-service';
+import { addPlaySession, type AddPlaySessionData, getGamesAndTournamentsForSession } from '@/services/play-session-service';
+import { type Tournament } from '@/services/tournament-service';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { CommandList } from 'cmdk';
 
 const playerSchema = z.object({
   name: z.string().min(1, 'Player name is required'),
@@ -72,10 +73,7 @@ export function RecordSessionDialog() {
     if (open) {
       const fetchData = async () => {
         try {
-          const [fetchedGames, fetchedTournaments] = await Promise.all([
-            getGames(),
-            getActiveTournaments(),
-          ]);
+          const { games: fetchedGames, tournaments: fetchedTournaments } = await getGamesAndTournamentsForSession();
           setGames(fetchedGames);
           setTournaments(fetchedTournaments);
         } catch (error) {
