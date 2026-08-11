@@ -1,7 +1,5 @@
 {
   "indexes": [
-    { "collectionGroup": "memberships", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "joinedAt", "order": "ASCENDING" }] },
-    { "collectionGroup": "members", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "joinedAt", "order": "ASCENDING" }] },
     { "collectionGroup": "games", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" }] },
     { "collectionGroup": "players", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "displayName", "order": "ASCENDING" }] },
     { "collectionGroup": "playSessions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "playedAt", "order": "DESCENDING" }] },
