@@ -2,15 +2,18 @@ import { FieldValue } from "firebase-admin/firestore";
 import { NextResponse, type NextRequest } from "next/server";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 import { SESSION_COOKIE, SESSION_MAX_AGE_MS } from "@/lib/auth-constants";
+import { isAllowedRequestOrigin } from "@/lib/request-origin";
 
 function isSameOrigin(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (!origin) return process.env.NODE_ENV !== "production";
-  try {
-    return new URL(origin).host === request.nextUrl.host;
-  } catch {
-    return false;
-  }
+  return isAllowedRequestOrigin(
+    request.headers.get("origin"),
+    [
+      request.headers.get("x-forwarded-host")?.split(",")[0]?.trim(),
+      request.headers.get("host"),
+      request.nextUrl.host,
+    ],
+    process.env.NODE_ENV === "production",
+  );
 }
 
 export async function POST(request: NextRequest) {
