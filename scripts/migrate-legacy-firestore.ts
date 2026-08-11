@@ -43,6 +43,18 @@ function playerId(name: string) {
   return `guest_${createHash("sha256").update(normalized).digest("hex").slice(0, 24)}`;
 }
 
+function normalizeLegacyTimestamp(value: unknown) {
+  if (value instanceof Timestamp) return value;
+  if (value instanceof Date) return Timestamp.fromDate(value);
+  if (value && typeof value === "object") {
+    const candidate = value as { seconds?: unknown; nanoseconds?: unknown };
+    if (typeof candidate.seconds === "number" && typeof candidate.nanoseconds === "number") {
+      return new Timestamp(candidate.seconds, candidate.nanoseconds);
+    }
+  }
+  throw new Error("A legacy play session has an invalid playedAt value that cannot be migrated safely.");
+}
+
 async function main() {
   const [games, sessions, tournaments, feedback, authUser] = await Promise.all([
     db.collection("games").get(),
@@ -108,7 +120,7 @@ async function main() {
       return { ...player, playerId: id, ...(id === userId ? { userId } : {}) };
     });
     const gameName = games.docs.find((game) => game.id === data.gameId)?.get("name") ?? "Unknown Game";
-    writer.set(household.collection("playSessions").doc(document.id), { ...data, players, gameNameSnapshot: gameName, archivedAt: null, migratedFrom: document.ref.path, migratedAt: now }, { merge: true });
+    writer.set(household.collection("playSessions").doc(document.id), { ...data, playedAt: normalizeLegacyTimestamp(data.playedAt), players, gameNameSnapshot: gameName, archivedAt: null, migratedFrom: document.ref.path, migratedAt: now }, { merge: true });
   });
   tournaments.docs.forEach((document) => {
     const data = document.data();
