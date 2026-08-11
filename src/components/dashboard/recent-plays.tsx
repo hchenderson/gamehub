@@ -6,10 +6,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { getPlaySessions, PlaySession } from '@/services/play-session-service';
-import { getGames, Game } from '@/services/game-service';
+import type { PlaySession } from '@/services/play-session-service';
+import type { Game } from '@/services/game-service';
 import { formatDistanceToNow } from 'date-fns';
-import { Timestamp } from 'firebase/firestore';
 import { EditSessionDialog, type SerializablePlaySession } from '@/components/log-play/edit-session-dialog';
 
 interface RecentPlay {
@@ -19,23 +18,12 @@ interface RecentPlay {
     session: SerializablePlaySession;
 }
 
-function safelyGetDate(playedAt: any): Date {
-    if (playedAt instanceof Timestamp) {
-        return playedAt.toDate();
-    }
-    if (playedAt && typeof playedAt.seconds === 'number' && typeof playedAt.nanoseconds === 'number') {
-        return new Timestamp(playedAt.seconds, playedAt.nanoseconds).toDate();
-    }
+function safelyGetDate(playedAt: string): Date {
     return new Date(playedAt);
 }
 
 
-async function getRecentPlays(): Promise<RecentPlay[]> {
-  const [sessions, games] = await Promise.all([
-    getPlaySessions(),
-    getGames(),
-  ]);
-
+function getRecentPlays(games: Game[], sessions: PlaySession[]): RecentPlay[] {
   const gamesMap = new Map<string, Game>(games.map((g) => [g.id, g]));
 
   // Ensure sessions are sorted by date, most recent first.
@@ -52,21 +40,18 @@ async function getRecentPlays(): Promise<RecentPlay[]> {
       
       const playedAtDate = safelyGetDate(session.playedAt);
       
-      // Fully serialize the session object to remove any non-plain objects
-      const serializableSession: SerializablePlaySession = JSON.parse(JSON.stringify(session));
-
       return {
         gameName: game?.name || 'Unknown Game',
         winner: winner?.name || 'Unknown',
         date: formatDistanceToNow(playedAtDate, { addSuffix: true }),
-        session: serializableSession,
+        session,
       };
     })
     .slice(0, 4); // Show the 4 most recent plays
 }
 
-export async function RecentPlays() {
-  const recentPlays = await getRecentPlays();
+export function RecentPlays({ games, sessions }: { games: Game[]; sessions: PlaySession[] }) {
+  const recentPlays = getRecentPlays(games, sessions);
 
   return (
     <Card>

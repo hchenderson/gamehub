@@ -28,18 +28,19 @@ import { useToast } from '@/hooks/use-toast';
 import { addTournament, type AddTournamentData } from '@/services/tournament-service';
 import { Game } from '@/services/game-service';
 import { MultiSelect } from '@/components/ui/multi-select';
+import type { HouseholdPlayer } from '@/services/player-service';
 
 const tournamentSchema = z.object({
   name: z.string().min(3, 'Tournament name must be at least 3 characters long'),
   gameIds: z.array(z.string()).min(1, 'Please select at least one game'),
-  playerNames: z.array(z.string()).min(2, 'Please select at least two players'),
+  playerIds: z.array(z.string()).min(2, 'Please select at least two players'),
 });
 
 type TournamentFormValues = z.infer<typeof tournamentSchema>;
 
 interface CreateTournamentDialogProps {
   games: Game[];
-  allPlayers: string[];
+  allPlayers: HouseholdPlayer[];
 }
 
 export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDialogProps) {
@@ -52,7 +53,7 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
     defaultValues: {
       name: '',
       gameIds: [],
-      playerNames: [],
+      playerIds: [],
     },
   });
 
@@ -60,7 +61,10 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
     setIsSubmitting(true);
     try {
       const tournamentData: AddTournamentData = {
-        ...data,
+        name: data.name,
+        gameIds: data.gameIds,
+        playerIds: data.playerIds,
+        playerNames: data.playerIds.map((id) => allPlayers.find((player) => player.id === id)?.displayName ?? "Player"),
         status: 'Active',
       };
       await addTournament(tournamentData);
@@ -83,7 +87,7 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
   };
 
   const gameOptions = games.map(game => ({ value: game.id, label: game.name }));
-  const playerOptions = allPlayers.map(player => ({ value: player, label: player }));
+  const playerOptions = allPlayers.map(player => ({ value: player.id, label: player.displayName }));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -130,7 +134,7 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
             />
             <FormField
               control={form.control}
-              name="playerNames"
+              name="playerIds"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Players</FormLabel>

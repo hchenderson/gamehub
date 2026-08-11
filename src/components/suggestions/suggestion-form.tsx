@@ -24,11 +24,10 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { getGames, type Game } from '@/services/game-service';
-import { getPlaySessions, type PlaySession } from '@/services/play-session-service';
+import type { Game } from '@/services/game-service';
+import { getSuggestionData } from '@/services/suggestion-service';
 import { useToast } from '@/hooks/use-toast';
 import { Clock, Users } from 'lucide-react';
-import { Timestamp } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
 
 const suggestionSchema = z.object({
@@ -61,7 +60,7 @@ export function SuggestionForm() {
     setIsSubmitting(true);
     setSuggestions([]);
     try {
-      const [games, sessions] = await Promise.all([getGames(), getPlaySessions()]);
+      const { games, sessions } = await getSuggestionData();
 
       const filteredGames = games.filter(game => {
         const matchesPlayers = data.numPlayers >= game.minPlayers && data.numPlayers <= game.maxPlayers;
@@ -82,16 +81,17 @@ export function SuggestionForm() {
         return;
       }
 
-      const lastPlayedMap = new Map<string, Timestamp>();
+      const lastPlayedMap = new Map<string, number>();
       sessions.forEach(session => {
-        if (!lastPlayedMap.has(session.gameId) || session.playedAt > lastPlayedMap.get(session.gameId)!) {
-            lastPlayedMap.set(session.gameId, session.playedAt);
+        const playedAt = new Date(session.playedAt).getTime();
+        if (!lastPlayedMap.has(session.gameId) || playedAt > lastPlayedMap.get(session.gameId)!) {
+            lastPlayedMap.set(session.gameId, playedAt);
         }
       });
       
       filteredGames.sort((a, b) => {
-        const lastPlayedA = lastPlayedMap.get(a.id)?.toMillis() || 0;
-        const lastPlayedB = lastPlayedMap.get(b.id)?.toMillis() || 0;
+        const lastPlayedA = lastPlayedMap.get(a.id) || 0;
+        const lastPlayedB = lastPlayedMap.get(b.id) || 0;
 
         if (data.playHistory === 'least-recent') {
             return lastPlayedA - lastPlayedB;

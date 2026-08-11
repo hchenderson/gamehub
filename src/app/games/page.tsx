@@ -2,7 +2,6 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import {
   Card,
@@ -15,7 +14,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Header } from '@/components/header';
 import { AddGameDialog } from '@/components/games/add-game-dialog';
@@ -192,13 +190,21 @@ function GamesList({ allGames }: { allGames: Game[] }) {
 
 export default function GamesPage() {
   const [games, setGames] = useState<Game[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   // This is now a client component, but we'll fetch the data initially
   // and then let the list component manage its state.
   useEffect(() => {
     async function loadGames() {
-      const fetchedGames = await getGames();
-      setGames(fetchedGames);
+      try {
+        const fetchedGames = await getGames();
+        setGames(fetchedGames);
+      } catch {
+        setLoadError('The game collection could not be loaded. Try refreshing the page.');
+      } finally {
+        setIsLoading(false);
+      }
     }
     loadGames();
   }, [])
@@ -212,7 +218,13 @@ export default function GamesPage() {
         </div>
       </Header>
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
-        <GamesList allGames={games} />
+        {isLoading ? (
+          <div className="rounded-lg border border-dashed p-10 text-center text-muted-foreground">Loading games…</div>
+        ) : loadError ? (
+          <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-6 text-destructive">{loadError}</div>
+        ) : (
+          <GamesList allGames={games} />
+        )}
       </main>
     </div>
   );

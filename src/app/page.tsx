@@ -6,28 +6,16 @@ import { PlaysOverTimeChart } from '@/components/dashboard/plays-over-time-chart
 import { Leaderboard } from '@/components/dashboard/leaderboard';
 import { RecentPlays } from '@/components/dashboard/recent-plays';
 import { BookOpen, Trophy, Users, History } from 'lucide-react';
-import { getGames, Game } from '@/services/game-service';
-import { getPlaySessions, PlaySession } from '@/services/play-session-service';
-import { Timestamp } from 'firebase/firestore';
+import { getGames } from '@/services/game-service';
+import { getPlaySessions } from '@/services/play-session-service';
 import { format } from 'date-fns';
 
 export const revalidate = 0;
 
-function safelyGetDate(playedAt: any): Date {
-    if (playedAt instanceof Timestamp) {
-        return playedAt.toDate();
-    }
-    if (playedAt && typeof playedAt.seconds === 'number' && typeof playedAt.nanoseconds === 'number') {
-        return new Timestamp(playedAt.seconds, playedAt.nanoseconds).toDate();
-    }
-    if (typeof playedAt === 'string') {
-        const date = new Date(playedAt);
-        if (!isNaN(date.getTime())) {
-            return date;
-        }
-    }
-    // As a final fallback, return a default date, though this indicates an issue with the data.
-    return new Date();
+function safelyGetDate(playedAt: string): Date {
+    const date = new Date(playedAt);
+    if (Number.isNaN(date.getTime())) throw new Error("A play session contains an invalid date.");
+    return date;
 }
 
 
@@ -146,7 +134,7 @@ export default async function DashboardPage() {
             </div>
         </div>
 
-        <RecentPlays />
+        <RecentPlays games={games} sessions={sessions} />
       </main>
     </div>
   );

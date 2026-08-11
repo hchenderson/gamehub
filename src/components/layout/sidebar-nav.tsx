@@ -3,7 +3,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Gamepad2, LayoutDashboard, Lightbulb, MessageSquare, PlusSquare, Users, Swords } from "lucide-react";
+import { Gamepad2, Home, LayoutDashboard, Lightbulb, MessageSquare, PlusSquare, Users, Swords } from "lucide-react";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import {
   SidebarContent,
   SidebarHeader,
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { Separator } from "@/components/ui/separator";
 import { AppLogo } from "@/components/icons";
+import { HouseholdSwitcher } from "@/components/households/household-switcher";
 
 const links = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
@@ -26,6 +28,7 @@ const links = [
 ];
 
 const secondaryLinks = [
+    { href: "/households", label: "Households", icon: Home },
     { href: "/feedback", label: "Feedback", icon: MessageSquare },
 ];
 
@@ -46,6 +49,7 @@ export function SidebarNav() {
         </div>
       </SidebarHeader>
       <SidebarContent className="flex-1">
+        <HouseholdSwitcher />
         <SidebarMenu>
           {links.map((link) => (
             <SidebarMenuItem key={link.href}>
@@ -83,6 +87,7 @@ export function SidebarNav() {
                 </SidebarMenuItem>
             ))}
          </SidebarMenu>
+         <SignOutButton />
       </SidebarFooter>
     </div>
   );

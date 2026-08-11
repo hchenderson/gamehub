@@ -4,10 +4,13 @@ import { Header } from '@/components/header';
 import { RecordSessionDialog } from '@/components/log-play/record-session-dialog';
 import { RecentPlays } from '@/components/dashboard/recent-plays';
 import { Separator } from '@/components/ui/separator';
+import { getGames } from '@/services/game-service';
+import { getPlaySessions } from '@/services/play-session-service';
 
 export const revalidate = 0;
 
-export default function LogPlayPage() {
+export default async function LogPlayPage() {
+  const [games, sessions] = await Promise.all([getGames(), getPlaySessions()]);
   return (
     <div className="flex min-h-screen w-full flex-col">
       <Header title="Log a Play Session" />
@@ -27,7 +30,7 @@ export default function LogPlayPage() {
           </div>
         </div>
         <Separator className="my-4" />
-        <RecentPlays />
+        <RecentPlays games={games} sessions={sessions} />
       </main>
     </div>
   );

@@ -1,0 +1,65 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function isHouseholdMember(householdId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/households/$(householdId)/members/$(request.auth.uid));
+    }
+
+    match /users/{userId} {
+      allow read: if isSelf(userId);
+      allow create: if isSelf(userId)
+        && request.resource.data.keys().hasOnly(['displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']);
+      allow update: if isSelf(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /memberships/{householdId} {
+        allow read: if isSelf(userId);
+        allow write: if false;
+      }
+    }
+
+    match /households/{householdId} {
+      allow read: if isHouseholdMember(householdId);
+      allow write: if false;
+
+      match /members/{userId} {
+        allow read: if isHouseholdMember(householdId);
+        allow write: if false;
+      }
+
+      match /{householdData}/{documentId} {
+        allow read: if householdData in ['games', 'players', 'playSessions', 'tournaments']
+          && isHouseholdMember(householdId);
+        // All product writes pass through authenticated server operations. This
+        // prevents a browser client from bypassing validation and role checks.
+        allow write: if false;
+      }
+    }
+
+    match /feedback/{feedbackId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow write: if false;
+    }
+
+    match /householdInvites/{inviteCode} {
+      allow read, write: if false;
+    }
+
+    // Legacy collections remain available to the migration service account but
+    // are inaccessible from untrusted clients.
+    match /{legacyCollection}/{documentId} {
+      allow read, write: if false;
+    }
+  }
+}

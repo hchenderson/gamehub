@@ -37,10 +37,11 @@ import { PlusCircle, Trash2 } from 'lucide-react';
 import { type Game } from '@/services/game-service';
 import { addPlaySession, type AddPlaySessionData, getGamesAndTournamentsForSession } from '@/services/play-session-service';
 import { type Tournament } from '@/services/tournament-service';
+import { type HouseholdPlayer } from '@/services/player-service';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { CommandList } from 'cmdk';
 
 const playerSchema = z.object({
+  playerId: z.string().optional(),
   name: z.string().min(1, 'Player name is required'),
   score: z.coerce.number().min(0, 'Score must be a positive number'),
   isWinner: z.boolean().default(false),
@@ -67,15 +68,17 @@ export function RecordSessionDialog() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [games, setGames] = useState<Game[]>([]);
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
+  const [householdPlayers, setHouseholdPlayers] = useState<HouseholdPlayer[]>([]);
   const { toast } = useToast();
 
   useEffect(() => {
     if (open) {
       const fetchData = async () => {
         try {
-          const { games: fetchedGames, tournaments: fetchedTournaments } = await getGamesAndTournamentsForSession();
+          const { games: fetchedGames, tournaments: fetchedTournaments, players: fetchedPlayers } = await getGamesAndTournamentsForSession();
           setGames(fetchedGames);
           setTournaments(fetchedTournaments);
+          setHouseholdPlayers(fetchedPlayers);
         } catch (error) {
           toast({
             variant: "destructive",
@@ -94,7 +97,7 @@ export function RecordSessionDialog() {
     defaultValues: {
       gameId: '',
       playTime: 60,
-      players: [{ name: '', score: 0, isWinner: false }],
+      players: [{ playerId: undefined, name: '', score: 0, isWinner: false }],
       tournamentId: 'none',
     },
   });
@@ -222,7 +225,16 @@ export function RecordSessionDialog() {
                           <FormItem className="flex-1">
                             <FormLabel className="text-xs">Player</FormLabel>
                             <FormControl>
-                              <Input placeholder="Player name" {...field} />
+                              <Input
+                                placeholder="Player name"
+                                list="household-player-options"
+                                {...field}
+                                onChange={(event) => {
+                                  field.onChange(event);
+                                  const match = householdPlayers.find((player) => player.displayName.trim().toLocaleLowerCase() === event.target.value.trim().toLocaleLowerCase());
+                                  form.setValue(`players.${index}.playerId`, match?.id);
+                                }}
+                              />
                             </FormControl>
                             <FormMessage />
                           </FormItem>
@@ -267,7 +279,7 @@ export function RecordSessionDialog() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => append({ name: '', score: 0, isWinner: false })}
+                  onClick={() => append({ playerId: undefined, name: '', score: 0, isWinner: false })}
                   className="mt-3"
                 >
                   <PlusCircle className="mr-2 h-4 w-4" />
@@ -280,6 +292,9 @@ export function RecordSessionDialog() {
                  </FormMessage>
             </div>
 
+            <datalist id="household-player-options">
+              {householdPlayers.map((player) => <option key={player.id} value={player.displayName} />)}
+            </datalist>
             <DialogFooter>
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Logging...' : 'Log Session'}

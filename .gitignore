@@ -12,6 +12,8 @@
 
 # testing
 /coverage
+/test-results
+/playwright-report
 
 # next.js
 /.next/
@@ -39,7 +41,9 @@ next-env.d.ts
 
 .genkit/*
 .env*
+!.env.example
 
 # firebase
+/.firebase
 firebase-debug.log
 firestore-debug.log
