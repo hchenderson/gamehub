@@ -63,11 +63,14 @@ async function main() {
   sessions.docs.forEach((document) => (document.get("players") ?? []).forEach((player: { name?: string }) => player.name && register(player.name)));
   tournaments.docs.forEach((document) => (document.get("playerNames") ?? []).forEach((name: string) => register(name)));
   const ambiguities = [...names.entries()].filter(([, variants]) => variants.size > 1);
+  const legacyFeedback = feedback.docs.filter(
+    (document) => !document.get("migratedFrom") && !document.id.startsWith("legacy_"),
+  );
 
   console.log(JSON.stringify({
     mode: apply ? "apply" : "dry-run",
     destinationHouseholdId,
-    counts: { games: games.size, playSessions: sessions.size, tournaments: tournaments.size, feedback: feedback.size, players: names.size },
+    counts: { games: games.size, playSessions: sessions.size, tournaments: tournaments.size, feedback: legacyFeedback.length, players: names.size },
     playerNames: [...names.values()].map((variants) => [...variants]).flat().sort((a, b) => a.localeCompare(b)),
     nameAmbiguities: ambiguities.map(([normalized, variants]) => ({ normalized, variants: [...variants] })),
     legacyCollectionsWillBeDeleted: false,
@@ -100,7 +103,10 @@ async function main() {
   games.docs.forEach((document) => writer.set(household.collection("games").doc(document.id), { ...document.data(), archivedAt: null, migratedFrom: document.ref.path, migratedAt: now }, { merge: true }));
   sessions.docs.forEach((document) => {
     const data = document.data();
-    const players = (data.players ?? []).map((player: { name: string; score: number; isWinner: boolean }) => ({ ...player, playerId: playerId(player.name) }));
+    const players = (data.players ?? []).map((player: { name: string; score: number; isWinner: boolean }) => {
+      const id = playerId(player.name);
+      return { ...player, playerId: id, ...(id === userId ? { userId } : {}) };
+    });
     const gameName = games.docs.find((game) => game.id === data.gameId)?.get("name") ?? "Unknown Game";
     writer.set(household.collection("playSessions").doc(document.id), { ...data, players, gameNameSnapshot: gameName, archivedAt: null, migratedFrom: document.ref.path, migratedAt: now }, { merge: true });
   });
@@ -108,7 +114,7 @@ async function main() {
     const data = document.data();
     writer.set(household.collection("tournaments").doc(document.id), { ...data, playerIds: (data.playerNames ?? []).map(playerId), archivedAt: null, migratedFrom: document.ref.path, migratedAt: now }, { merge: true });
   });
-  feedback.docs.forEach((document) => writer.set(db.collection("feedback").doc(`legacy_${document.id}`), { ...document.data(), userId, householdId: household.id, category: "other", status: "new", migratedFrom: document.ref.path, migratedAt: now }, { merge: true }));
+  legacyFeedback.forEach((document) => writer.set(db.collection("feedback").doc(`legacy_${document.id}`), { ...document.data(), userId, householdId: household.id, category: "other", status: "new", migratedFrom: document.ref.path, migratedAt: now }, { merge: true }));
   await writer.close();
   console.log(JSON.stringify({ migrated: true, householdId: household.id, inviteCode, legacyCollectionsPreserved: true }, null, 2));
 }
