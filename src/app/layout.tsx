@@ -4,6 +4,10 @@ import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppLayout } from '@/components/layout/app-layout';
+import { Alegreya, Belleza } from 'next/font/google';
+
+const bodyFont = Alegreya({ subsets: ['latin'], variable: '--font-body' });
+const headlineFont = Belleza({ subsets: ['latin'], weight: '400', variable: '--font-headline' });
 
 export const metadata: Metadata = {
   title: 'BoardGame Hub',
@@ -19,13 +23,10 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;700&family=Belleza&display=swap" rel="stylesheet" />
         <meta name="theme-color" content="#46878C" />
         <link rel="apple-touch-icon" href="/icon.png" />
       </head>
-      <body className={cn('min-h-screen bg-background font-body antialiased')} suppressHydrationWarning>
+      <body className={cn('min-h-screen bg-background font-body antialiased', bodyFont.variable, headlineFont.variable)} suppressHydrationWarning>
         <SidebarProvider>
           <AppLayout>{children}</AppLayout>
         </SidebarProvider>

@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run test:rules
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+        env:
+          # Firebase web configuration is public and is required when the
+          # Playwright web server initializes the login page.
+          NEXT_PUBLIC_FIREBASE_API_KEY: AIzaSyDqBBmgbr3F6eHLP0YbAvHPuv5qGtfjp74
+          NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: boardgame-hub-5jemd.firebaseapp.com
+          NEXT_PUBLIC_FIREBASE_PROJECT_ID: boardgame-hub-5jemd
+          NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: boardgame-hub-5jemd.firebasestorage.app
+          NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: "109163678519"
+          NEXT_PUBLIC_FIREBASE_APP_ID: 1:109163678519:web:65e3c33c9775004b99e8b2

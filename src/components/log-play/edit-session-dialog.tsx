@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, useEffect } from 'react';
@@ -34,15 +33,19 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { PlusCircle, Trash2, Pencil } from 'lucide-react';
-import { getGames, type Game } from '@/services/game-service';
-import { updatePlaySession, type PlaySession } from '@/services/play-session-service';
-import { getActiveTournaments, type Tournament } from '@/services/tournament-service';
-import { Timestamp } from 'firebase/firestore';
+import type { Game } from '@/services/game-service';
+import {
+  getGamesAndTournamentsForSession,
+  updatePlaySession,
+  type PlaySession,
+} from '@/services/play-session-service';
+import type { Tournament } from '@/services/tournament-service';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { DeleteSessionDialog } from './delete-session-dialog';
 
 
 const playerSchema = z.object({
+  playerId: z.string().optional(),
   name: z.string().min(1, 'Player name is required'),
   score: z.coerce.number().min(0, 'Score must be a positive number'),
   isWinner: z.boolean().default(false),
@@ -85,12 +88,9 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
     if (open) {
       const fetchData = async () => {
         try {
-          const [fetchedGames, fetchedTournaments] = await Promise.all([
-            getGames(),
-            getActiveTournaments(),
-          ]);
-          setGames(fetchedGames);
-          setTournaments(fetchedTournaments);
+          const data = await getGamesAndTournamentsForSession();
+          setGames(data.games);
+          setTournaments(data.tournaments);
         } catch (error) {
           toast({
             variant: "destructive",
@@ -122,11 +122,10 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
   const onSubmit = async (data: LogPlayFormValues) => {
     setIsSubmitting(true);
     try {
-        const originalPlayedAt = Timestamp.fromDate(new Date(session.playedAt));
         const updateData = {
             ...data,
-            playedAt: originalPlayedAt, // Keep original playedAt timestamp
-            tournamentId: data.tournamentId === 'none' ? undefined : data.tournamentId,
+            playedAt: new Date(session.playedAt),
+            tournamentId: data.tournamentId === 'none' ? null : data.tournamentId,
         }
         await updatePlaySession(session.id, updateData);
         toast({

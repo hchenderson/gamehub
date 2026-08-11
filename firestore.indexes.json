@@ -1,0 +1,14 @@
+{
+  "indexes": [
+    { "collectionGroup": "games", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" }] },
+    { "collectionGroup": "players", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "displayName", "order": "ASCENDING" }] },
+    { "collectionGroup": "playSessions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "playedAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "playSessions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "gameId", "order": "ASCENDING" }, { "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "playedAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "playSessions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "tournamentId", "order": "ASCENDING" }, { "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "playedAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "tournaments", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "tournaments", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "feedback", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "userId", "order": "ASCENDING" }, { "fieldPath": "submittedAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "householdInvites", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "householdId", "order": "ASCENDING" }, { "fieldPath": "active", "order": "ASCENDING" }] }
+  ],
+  "fieldOverrides": []
+}

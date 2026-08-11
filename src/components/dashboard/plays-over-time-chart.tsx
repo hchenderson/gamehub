@@ -14,7 +14,6 @@ import {
   ChartTooltipContent,
   ChartConfig,
 } from "@/components/ui/chart"
-import { format } from "date-fns";
 
 const chartConfig = {
   plays: {

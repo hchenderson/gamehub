@@ -1,138 +1,182 @@
+"use server";
 
-'use server';
-
-import { db } from "@/lib/firebase";
-import { collection, addDoc, getDocs, query, orderBy, Timestamp, DocumentData, QueryDocumentSnapshot, where, doc, getDoc, updateDoc, deleteDoc } from "firebase/firestore";
+import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
+import { tournamentInputSchema, type TournamentInput } from "@/schemas/domain";
+import { requireHousehold } from "@/server/auth";
+import { householdCollection } from "@/server/paths";
+import { resolvePlayersInTransaction } from "@/server/repositories/player-repository";
 
-export interface AddTournamentData {
-  name: string;
-  gameIds: string[];
-  playerNames: string[];
-  status: 'Active' | 'Completed';
+export type AddTournamentData = TournamentInput;
+
+export interface Tournament extends TournamentInput {
+  id: string;
+  playerIds: string[];
+  createdAt: string;
+  completedAt?: string;
+  finalStandings?: Array<{ playerId: string; name: string; plays: number; wins: number; winRate: number }>;
+  championPlayerIds?: string[];
 }
 
-export interface TournamentFromServer extends AddTournamentData {
-    id: string;
-    createdAt: Timestamp;
+function toIso(value: unknown) {
+  return value instanceof Timestamp ? value.toDate().toISOString() : new Date(0).toISOString();
 }
 
-export interface Tournament extends AddTournamentData {
-    id: string;
-    createdAt: string; // ISO string
+function fromFirestore(document: FirebaseFirestore.DocumentSnapshot): Tournament {
+  const data = document.data() ?? {};
+  return {
+    id: document.id,
+    name: String(data.name),
+    gameIds: Array.isArray(data.gameIds) ? data.gameIds : [],
+    playerIds: Array.isArray(data.playerIds) ? data.playerIds : [],
+    playerNames: Array.isArray(data.playerNames) ? data.playerNames : [],
+    status: data.status === "Completed" ? "Completed" : "Active",
+    createdAt: toIso(data.createdAt),
+    completedAt: data.completedAt ? toIso(data.completedAt) : undefined,
+    finalStandings: Array.isArray(data.finalStandings) ? data.finalStandings : undefined,
+    championPlayerIds: Array.isArray(data.championPlayerIds) ? data.championPlayerIds : undefined,
+  };
 }
 
-const fromFirestore = (doc: QueryDocumentSnapshot<DocumentData> | DocumentData): Tournament => {
-    const data = doc.data();
-    return {
-        id: doc.id,
-        name: data.name,
-        gameIds: data.gameIds || [],
-        playerNames: data.playerNames || [],
-        status: data.status,
-        createdAt: (data.createdAt as Timestamp).toDate().toISOString(),
-    } as Tournament;
-}
-
-export async function addTournament(tournamentData: AddTournamentData): Promise<string> {
-  try {
-    const docRef = await addDoc(collection(db, "tournaments"), {
-        ...tournamentData,
-        createdAt: Timestamp.now(),
+export async function addTournament(input: AddTournamentData): Promise<string> {
+  const context = await requireHousehold();
+  const parsed = tournamentInputSchema.parse({ ...input, status: "Active" });
+  const reference = householdCollection(context.householdId, "tournaments").doc();
+  await reference.firestore.runTransaction(async (transaction) => {
+    const games = await transaction.getAll(...parsed.gameIds.map((id) => householdCollection(context.householdId, "games").doc(id)));
+    if (games.some((game) => !game.exists || game.get("archivedAt"))) throw new Error("A selected game is unavailable.");
+    const players = await resolvePlayersInTransaction(
+      transaction,
+      context.householdId,
+      parsed.playerNames.map((name, index) => ({ playerId: parsed.playerIds?.[index], name })),
+    );
+    transaction.create(reference, {
+      name: parsed.name,
+      gameIds: parsed.gameIds,
+      playerIds: players.map((player) => player.playerId),
+      playerNames: players.map((player) => player.name),
+      status: "Active",
+      createdBy: context.user.uid,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      archivedAt: null,
     });
-    revalidatePath('/tournaments');
-    revalidatePath('/tournaments', 'layout');
-    return docRef.id;
-  } catch (e) {
-    console.error("Error adding tournament: ", e);
-    throw new Error("Could not add tournament to the database.");
-  }
+  });
+  revalidatePath("/tournaments");
+  return reference.id;
 }
 
-export async function updateTournament(id: string, data: Partial<AddTournamentData>): Promise<void> {
-    try {
-        const tournamentRef = doc(db, "tournaments", id);
-        await updateDoc(tournamentRef, data);
-        revalidatePath(`/tournaments/${id}`);
-        revalidatePath('/tournaments');
-    } catch (e) {
-        console.error("Error updating tournament: ", e);
-        throw new Error("Could not update tournament in the database.");
-    }
+export async function updateTournament(id: string, input: Partial<AddTournamentData>): Promise<void> {
+  const context = await requireHousehold();
+  const reference = householdCollection(context.householdId, "tournaments").doc(id);
+  await reference.firestore.runTransaction(async (transaction) => {
+    const current = await transaction.get(reference);
+    if (!current.exists || current.get("archivedAt")) throw new Error("Tournament not found.");
+    if (current.get("status") === "Completed") throw new Error("A completed tournament is locked.");
+    const parsed = tournamentInputSchema.parse({ ...current.data(), ...input, status: "Active" });
+    const games = await transaction.getAll(...parsed.gameIds.map((gameId) => householdCollection(context.householdId, "games").doc(gameId)));
+    if (games.some((game) => !game.exists || game.get("archivedAt"))) throw new Error("A selected game is unavailable.");
+    const players = await resolvePlayersInTransaction(
+      transaction,
+      context.householdId,
+      parsed.playerNames.map((name, index) => ({ playerId: parsed.playerIds?.[index], name })),
+    );
+    transaction.update(reference, {
+      name: parsed.name,
+      gameIds: parsed.gameIds,
+      playerIds: players.map((player) => player.playerId),
+      playerNames: players.map((player) => player.name),
+      updatedBy: context.user.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  revalidatePath("/", "layout");
 }
 
 export async function deleteTournament(id: string): Promise<void> {
-    try {
-        const tournamentRef = doc(db, "tournaments", id);
-        await deleteDoc(tournamentRef);
-    } catch (e) {
-        console.error("Error deleting document: ", e);
-        throw new Error("Could not delete tournament from the database.");
-    }
+  const context = await requireHousehold(["owner", "admin"]);
+  const reference = householdCollection(context.householdId, "tournaments").doc(id);
+  const current = await reference.get();
+  if (!current.exists || current.get("archivedAt")) throw new Error("Tournament not found.");
+  await reference.update({ archivedAt: FieldValue.serverTimestamp(), archivedBy: context.user.uid });
+  revalidatePath("/tournaments");
 }
 
-
 export async function getTournaments(): Promise<Tournament[]> {
-    try {
-        const q = query(collection(db, "tournaments"), orderBy("createdAt", "desc"));
-        const querySnapshot = await getDocs(q);
-        return querySnapshot.docs.map(fromFirestore);
-    } catch (e) {
-        console.error("Error getting tournaments: ", e);
-        throw new Error("Could not retrieve tournaments from the database.");
-    }
+  const context = await requireHousehold();
+  const snapshot = await householdCollection(context.householdId, "tournaments")
+    .where("archivedAt", "==", null)
+    .orderBy("createdAt", "desc")
+    .limit(100)
+    .get();
+  return snapshot.docs.map(fromFirestore);
 }
 
 export async function getActiveTournaments(): Promise<Tournament[]> {
-    try {
-        // Fetch all and filter on the server to avoid composite index requirement
-        const allTournaments = await getTournaments();
-        return allTournaments.filter(t => t.status === 'Active');
-    } catch (e) {
-        console.error("Error getting active tournaments: ", e);
-        throw new Error("Could not retrieve active tournaments from the database.");
-    }
+  const context = await requireHousehold();
+  const snapshot = await householdCollection(context.householdId, "tournaments")
+    .where("status", "==", "Active")
+    .where("archivedAt", "==", null)
+    .orderBy("createdAt", "desc")
+    .limit(100)
+    .get();
+  return snapshot.docs.map(fromFirestore);
 }
 
 export async function getTournamentById(id: string): Promise<Tournament | null> {
-    try {
-        const docRef = doc(db, "tournaments", id);
-        const docSnap = await getDoc(docRef);
-        if (docSnap.exists()) {
-            return fromFirestore(docSnap);
-        }
-        return null;
-    } catch (e) {
-        console.error("Error getting tournament by ID: ", e);
-        throw new Error("Could not retrieve tournament from the database.");
-    }
+  const context = await requireHousehold();
+  const document = await householdCollection(context.householdId, "tournaments").doc(id).get();
+  return document.exists && !document.get("archivedAt") ? fromFirestore(document) : null;
 }
 
 export async function completeTournamentAction(tournamentId: string) {
-    try {
-        await updateTournament(tournamentId, { status: 'Completed' });
-    } catch (error) {
-        console.error('Error completing tournament:', error);
-        throw new Error('Failed to complete tournament. Please try again.');
+  const context = await requireHousehold(["owner", "admin"]);
+  const tournamentRef = householdCollection(context.householdId, "tournaments").doc(tournamentId);
+  await tournamentRef.firestore.runTransaction(async (transaction) => {
+    const tournament = await transaction.get(tournamentRef);
+    if (!tournament.exists || tournament.get("archivedAt")) throw new Error("Tournament not found.");
+    if (tournament.get("status") === "Completed") return;
+    const sessions = await transaction.get(
+      householdCollection(context.householdId, "playSessions")
+        .where("tournamentId", "==", tournamentId)
+        .where("archivedAt", "==", null),
+    );
+    const stats = new Map<string, { playerId: string; name: string; plays: number; wins: number; winRate: number }>();
+    for (const playerId of tournament.get("playerIds") as string[]) {
+      const index = (tournament.get("playerIds") as string[]).indexOf(playerId);
+      stats.set(playerId, { playerId, name: (tournament.get("playerNames") as string[])[index] ?? "Player", plays: 0, wins: 0, winRate: 0 });
     }
+    sessions.docs.forEach((session) => {
+      (session.get("players") as Array<{ playerId: string; name: string; isWinner: boolean }>).forEach((player) => {
+        const entry = stats.get(player.playerId);
+        if (!entry) return;
+        entry.plays += 1;
+        if (player.isWinner) entry.wins += 1;
+      });
+    });
+    const standings = [...stats.values()].map((entry) => ({ ...entry, winRate: entry.plays ? Math.round((entry.wins / entry.plays) * 100) : 0 }))
+      .sort((a, b) => b.wins - a.wins || b.winRate - a.winRate || a.name.localeCompare(b.name));
+    const top = standings[0];
+    const championPlayerIds = top && top.wins > 0
+      ? standings.filter((entry) => entry.wins === top.wins && entry.winRate === top.winRate).map((entry) => entry.playerId)
+      : [];
+    transaction.update(tournamentRef, {
+      status: "Completed",
+      finalStandings: standings,
+      championPlayerIds,
+      finalizedSessionIds: sessions.docs.map((document) => document.id),
+      completedAt: FieldValue.serverTimestamp(),
+      completedBy: context.user.uid,
+      updatedAt: FieldValue.serverTimestamp(),
+    });
+  });
+  revalidatePath("/", "layout");
 }
 
-export async function editTournamentAction(tournamentId: string, data: Omit<AddTournamentData, 'status'>) {
-    try {
-        await updateTournament(tournamentId, data);
-    } catch (error) {
-        console.error('Error editing tournament:', error);
-        throw new Error('Failed to edit tournament. Please try again.');
-    }
+export async function editTournamentAction(tournamentId: string, data: Omit<AddTournamentData, "status">) {
+  await updateTournament(tournamentId, data);
 }
 
 export async function deleteTournamentAction(tournamentId: string) {
-    try {
-        await deleteTournament(tournamentId);
-        revalidatePath('/tournaments');
-        revalidatePath('/');
-    } catch (error) {
-        console.error('Error in deleteTournamentAction:', error);
-        throw new Error('Failed to delete tournament. Please try again.');
-    }
+  await deleteTournament(tournamentId);
 }

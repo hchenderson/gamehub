@@ -31,11 +31,12 @@ import { MultiSelect } from '@/components/ui/multi-select';
 import { Pencil } from 'lucide-react';
 import { DeleteTournamentDialog } from './delete-tournament-dialog';
 import { useRouter } from 'next/navigation';
+import type { HouseholdPlayer } from '@/services/player-service';
 
 const tournamentSchema = z.object({
   name: z.string().min(3, 'Tournament name must be at least 3 characters long'),
   gameIds: z.array(z.string()).min(1, 'Please select at least one game'),
-  playerNames: z.array(z.string()).min(2, 'Please select at least two players'),
+  playerIds: z.array(z.string()).min(2, 'Please select at least two players'),
 });
 
 type TournamentFormValues = z.infer<typeof tournamentSchema>;
@@ -43,7 +44,7 @@ type TournamentFormValues = z.infer<typeof tournamentSchema>;
 interface EditTournamentDialogProps {
   tournament: Tournament;
   allGames: Game[];
-  allPlayers: string[];
+  allPlayers: HouseholdPlayer[];
 }
 
 export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditTournamentDialogProps) {
@@ -57,14 +58,19 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
     defaultValues: {
       name: tournament.name,
       gameIds: tournament.gameIds,
-      playerNames: tournament.playerNames,
+      playerIds: tournament.playerIds,
     },
   });
 
   const onSubmit = async (data: TournamentFormValues) => {
     setIsSubmitting(true);
     try {
-      await editTournamentAction(tournament.id, data);
+      await editTournamentAction(tournament.id, {
+        name: data.name,
+        gameIds: data.gameIds,
+        playerIds: data.playerIds,
+        playerNames: data.playerIds.map((id) => allPlayers.find((player) => player.id === id)?.displayName ?? "Player"),
+      });
       toast({
         title: 'Tournament Updated!',
         description: `${data.name} has been successfully updated.`,
@@ -88,7 +94,7 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
   }
 
   const gameOptions = allGames.map(game => ({ value: game.id, label: game.name }));
-  const playerOptions = allPlayers.map(player => ({ value: player, label: player }));
+  const playerOptions = allPlayers.map(player => ({ value: player.id, label: player.displayName }));
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -138,7 +144,7 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
             />
             <FormField
               control={form.control}
-              name="playerNames"
+              name="playerIds"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Players</FormLabel>

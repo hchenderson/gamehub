@@ -3,9 +3,8 @@
 import { Header } from '@/components/header';
 import { FeedbackForm } from '@/components/feedback/feedback-form';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getFeedback, Feedback } from '@/services/feedback-service';
+import { getFeedback } from '@/services/feedback-service';
 import { formatDistanceToNow } from 'date-fns';
-import { Timestamp } from 'firebase/firestore';
 
 export const revalidate = 0;
 
@@ -15,8 +14,8 @@ async function PastFeedback() {
     return (
         <Card className="mt-8">
             <CardHeader>
-                <CardTitle>Previous Feedback</CardTitle>
-                <CardDescription>A list of all feedback submitted so far.</CardDescription>
+                <CardTitle>Your Previous Feedback</CardTitle>
+                <CardDescription>Only feedback submitted by your account is shown here.</CardDescription>
             </CardHeader>
             <CardContent>
                 {feedbackItems.length > 0 ? (
@@ -24,9 +23,10 @@ async function PastFeedback() {
                         {feedbackItems.map((item) => (
                             <div key={item.id} className="flex items-start gap-4 rounded-lg border p-4">
                                 <div className="flex-1">
-                                    <p className="text-sm">{item.message}</p>
+                                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{item.category} · {item.status}</p>
+                                    <p className="mt-1 text-sm">{item.message}</p>
                                     <p className="text-xs text-muted-foreground mt-2">
-                                        {formatDistanceToNow(item.submittedAt.toDate(), { addSuffix: true })}
+                                        {formatDistanceToNow(new Date(item.submittedAt), { addSuffix: true })}
                                     </p>
                                 </div>
                             </div>

@@ -2,24 +2,11 @@
 import { Header } from '@/components/header';
 import { getTournaments } from '@/services/tournament-service';
 import { getGames } from '@/services/game-service';
-import { getPlaySessions } from '@/services/play-session-service';
+import { getPlayers } from '@/services/player-service';
 import { CreateTournamentDialog } from '@/components/tournaments/create-tournament-dialog';
 import { TournamentList } from '@/components/tournaments/tournament-list';
 
 export const revalidate = 0;
-
-async function getPlayers() {
-    const sessions = await getPlaySessions();
-    const playerSet = new Set<string>();
-    sessions.forEach(session => {
-        session.players.forEach(player => {
-            if (player.name) {
-                playerSet.add(player.name);
-            }
-        });
-    });
-    return Array.from(playerSet).sort();
-}
 
 export default async function TournamentsPage() {
     const [tournaments, games, players] = await Promise.all([

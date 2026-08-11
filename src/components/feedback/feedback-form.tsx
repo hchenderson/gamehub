@@ -24,9 +24,11 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { addFeedback } from '@/services/feedback-service';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const feedbackSchema = z.object({
-  message: z.string().min(10, 'Feedback must be at least 10 characters long.'),
+  message: z.string().min(10, 'Feedback must be at least 10 characters long.').max(4000),
+  category: z.enum(['bug', 'idea', 'other']),
 });
 
 type FeedbackFormValues = z.infer<typeof feedbackSchema>;
@@ -39,13 +41,14 @@ export function FeedbackForm() {
     resolver: zodResolver(feedbackSchema),
     defaultValues: {
       message: '',
+      category: 'other',
     },
   });
 
   const onSubmit = async (data: FeedbackFormValues) => {
     setIsSubmitting(true);
     try {
-      await addFeedback(data.message);
+      await addFeedback(data.message, data.category);
       toast({
         title: 'Feedback Submitted!',
         description: 'Thank you for your feedback. We appreciate you taking the time to help us improve.',
@@ -74,6 +77,24 @@ export function FeedbackForm() {
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <FormField
+              control={form.control}
+              name="category"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Category</FormLabel>
+                  <Select value={field.value} onValueChange={field.onChange}>
+                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="bug">Bug</SelectItem>
+                      <SelectItem value="idea">Idea</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="message"

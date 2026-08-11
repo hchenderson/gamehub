@@ -1,7 +1,7 @@
 
 
-import { getGameById, Game } from '@/services/game-service';
-import { getPlaySessionsByGameId, PlaySession } from '@/services/play-session-service';
+import { getGameById } from '@/services/game-service';
+import { getPlaySessionsByGameId } from '@/services/play-session-service';
 import { Header } from '@/components/header';
 import {
   Card,
@@ -21,31 +21,25 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Users, Clock, Palette, Star, Calendar, Trophy, Settings } from 'lucide-react';
 import { format } from 'date-fns';
-import { Timestamp } from 'firebase/firestore';
 import { EditSessionDialog, type SerializablePlaySession } from '@/components/log-play/edit-session-dialog';
 
 export const revalidate = 0;
 
 interface GameDetailsPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
-function safelyGetDate(playedAt: any): Date {
-    if (playedAt instanceof Timestamp) {
-        return playedAt.toDate();
-    }
-    if (playedAt && typeof playedAt.seconds === 'number' && typeof playedAt.nanoseconds === 'number') {
-        return new Timestamp(playedAt.seconds, playedAt.nanoseconds).toDate();
-    }
+function safelyGetDate(playedAt: string): Date {
     return new Date(playedAt);
 }
 
 export default async function GameDetailsPage({ params }: GameDetailsPageProps) {
+  const { id } = await params;
   const [game, sessions] = await Promise.all([
-    getGameById(params.id),
-    getPlaySessionsByGameId(params.id),
+    getGameById(id),
+    getPlaySessionsByGameId(id),
   ]);
 
   if (!game) {

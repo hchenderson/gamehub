@@ -5,3 +5,26 @@ runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
   maxInstances: 1
+
+env:
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: AIzaSyDqBBmgbr3F6eHLP0YbAvHPuv5qGtfjp74
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: boardgame-hub-5jemd.firebaseapp.com
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: boardgame-hub-5jemd
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: boardgame-hub-5jemd.firebasestorage.app
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: "109163678519"
+    availability: [BUILD, RUNTIME]
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: 1:109163678519:web:65e3c33c9775004b99e8b2
+    availability: [BUILD, RUNTIME]
+  - variable: FIREBASE_ADMIN_PROJECT_ID
+    value: boardgame-hub-5jemd
+    availability: [RUNTIME]

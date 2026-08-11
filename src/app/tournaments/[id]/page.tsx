@@ -1,8 +1,9 @@
 
 import { Header } from '@/components/header';
-import { getTournamentById, Tournament } from '@/services/tournament-service';
-import { getPlaySessions, getPlaySessionsByTournamentId, PlaySession } from '@/services/play-session-service';
-import { getGames, Game } from '@/services/game-service';
+import { getTournamentById } from '@/services/tournament-service';
+import { getPlaySessionsByTournamentId, type PlaySession } from '@/services/play-session-service';
+import { getGames } from '@/services/game-service';
+import { getPlayers } from '@/services/player-service';
 import {
   Card,
   CardContent,
@@ -19,18 +20,17 @@ import {
     TableRow,
 } from "@/components/ui/table"
 import { Badge } from '@/components/ui/badge';
-import { Trophy, Gamepad2, Percent, Users, Calendar, Crown } from 'lucide-react';
+import { Trophy, Gamepad2, Percent, Crown } from 'lucide-react';
 import { format } from 'date-fns';
 import { CompleteTournamentDialog } from '@/components/tournaments/complete-tournament-dialog';
-import { Timestamp } from 'firebase/firestore';
 import { EditTournamentDialog } from '@/components/tournaments/edit-tournament-dialog';
 
 export const revalidate = 0;
 
 interface TournamentDetailsPageProps {
-  params: {
+  params: Promise<{
     id: string;
-  };
+  }>;
 }
 
 interface PlayerStats {
@@ -40,39 +40,26 @@ interface PlayerStats {
   winRate: number;
 }
 
-async function getPlayers() {
-    const sessions = await getPlaySessions();
-    const playerSet = new Set<string>();
-    sessions.forEach(session => {
-        session.players.forEach(player => {
-            if (player.name) {
-                playerSet.add(player.name);
-            }
-        });
-    });
-    return Array.from(playerSet).sort();
-}
-
-function calculateLeaderboard(sessions: PlaySession[], playerNames: string[]): PlayerStats[] {
+function calculateLeaderboard(sessions: PlaySession[], playerIds: string[], playerNames: string[]): PlayerStats[] {
   const stats: Record<string, { plays: number; wins: number }> = {};
 
-  playerNames.forEach(name => {
-    stats[name] = { plays: 0, wins: 0 };
+  playerIds.forEach((id) => {
+    stats[id] = { plays: 0, wins: 0 };
   });
 
   sessions.forEach(session => {
     session.players.forEach(player => {
-      if (stats[player.name]) {
-        stats[player.name].plays += 1;
+      if (stats[player.playerId]) {
+        stats[player.playerId].plays += 1;
         if (player.isWinner) {
-          stats[player.name].wins += 1;
+          stats[player.playerId].wins += 1;
         }
       }
     });
   });
 
-  return Object.entries(stats).map(([name, data]) => ({
-    name,
+  return Object.entries(stats).map(([playerId, data]) => ({
+    name: playerNames[playerIds.indexOf(playerId)] ?? "Player",
     plays: data.plays,
     wins: data.wins,
     winRate: data.plays > 0 ? Math.round((data.wins / data.plays) * 100) : 0,
@@ -81,7 +68,8 @@ function calculateLeaderboard(sessions: PlaySession[], playerNames: string[]): P
 
 
 export default async function TournamentDetailsPage({ params }: TournamentDetailsPageProps) {
-  const tournament = await getTournamentById(params.id);
+  const { id } = await params;
+  const tournament = await getTournamentById(id);
 
   if (!tournament) {
     return (
@@ -101,7 +89,9 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
   ]);
 
   const gamesMap = new Map(games.map(g => [g.id, g.name]));
-  const leaderboard = calculateLeaderboard(sessions, tournament.playerNames);
+  const leaderboard = tournament.status === "Completed" && tournament.finalStandings
+    ? tournament.finalStandings
+    : calculateLeaderboard(sessions, tournament.playerIds, tournament.playerNames);
   const winner = leaderboard.length > 0 ? leaderboard[0] : null;
 
   return (
@@ -191,7 +181,7 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
                         <div className="space-y-4">
                             {sessions.map(session => {
                                 const winner = session.players.find(p => p.isWinner);
-                                const playedAtDate = session.playedAt instanceof Timestamp ? session.playedAt.toDate() : new Date(session.playedAt);
+                                const playedAtDate = new Date(session.playedAt);
                                 return (
                                     <div key={session.id} className="flex items-center gap-4 rounded-lg border p-3">
                                         <div className="flex-1">
