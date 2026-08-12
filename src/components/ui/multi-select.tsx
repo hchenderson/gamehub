@@ -23,6 +23,7 @@ import { Badge } from "@/components/ui/badge";
 export type MultiSelectOption = {
   value: string;
   label: string;
+  disabled?: boolean;
 };
 
 interface MultiSelectProps {
@@ -91,7 +92,9 @@ export function MultiSelect({
               {options.map((option) => (
                 <CommandItem
                   key={option.value}
+                  disabled={option.disabled}
                   onSelect={() => {
+                    if (option.disabled) return;
                     onChange(
                       value.includes(option.value)
                         ? value.filter((item) => item !== option.value)

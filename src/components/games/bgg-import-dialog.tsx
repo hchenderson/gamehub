@@ -14,6 +14,7 @@ export function BggImportDialog() {
   const [open, setOpen] = useState(false);
   const [bggId, setBggId] = useState("");
   const [metadata, setMetadata] = useState<BggGameMetadata | null>(null);
+  const [ownershipScope, setOwnershipScope] = useState<"household" | "personal">("household");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
 
@@ -34,6 +35,7 @@ export function BggImportDialog() {
         availability: "available",
         parentGameId: null,
         tags: [],
+        ownershipScope,
       });
       setOpen(false);
       setMetadata(null);
@@ -50,7 +52,7 @@ export function BggImportDialog() {
         <div className="space-y-3">
           <Label htmlFor="bggId">BoardGameGeek ID</Label>
           <div className="flex gap-2"><Input id="bggId" inputMode="numeric" value={bggId} onChange={(event) => setBggId(event.target.value.replace(/\D/g, ""))} /><Button disabled={pending || !bggId} onClick={lookup}>Look up</Button></div>
-          {metadata && <Card><CardContent className="space-y-2 p-4"><p className="font-semibold">{metadata.name}</p><p className="text-sm text-muted-foreground">{metadata.yearPublished ?? "Year unknown"} · {metadata.minPlayers}–{metadata.maxPlayers} players · {metadata.minTime}–{metadata.maxTime} minutes</p><Button disabled={pending} onClick={importGame}>Add to household</Button></CardContent></Card>}
+          {metadata && <Card><CardContent className="space-y-3 p-4"><p className="font-semibold">{metadata.name}</p><p className="text-sm text-muted-foreground">{metadata.yearPublished ?? "Year unknown"} · {metadata.minPlayers}–{metadata.maxPlayers} players · {metadata.minTime}–{metadata.maxTime} minutes</p><div className="space-y-2"><Label htmlFor="bgg-ownership">Library section</Label><select id="bgg-ownership" className="h-10 w-full rounded-md border bg-background px-3" value={ownershipScope} onChange={(event) => setOwnershipScope(event.target.value as "household" | "personal")}><option value="household">Household game</option><option value="personal">My personal game</option></select></div><Button disabled={pending} onClick={importGame}>Add {ownershipScope === "personal" ? "to my personal games" : "to household games"}</Button></CardContent></Card>}
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <a className="text-xs text-muted-foreground underline" href="https://boardgamegeek.com" target="_blank" rel="noreferrer">Powered by BoardGameGeek</a>
         </div>

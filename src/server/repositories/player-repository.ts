@@ -11,6 +11,8 @@ export interface PlayerReferenceInput {
   isWinner?: boolean;
   placement?: number;
   team?: string;
+  role?: string;
+  faction?: string;
 }
 
 export interface ResolvedPlayerReference {
@@ -21,6 +23,8 @@ export interface ResolvedPlayerReference {
   isWinner: boolean;
   placement?: number;
   team?: string;
+  role?: string;
+  faction?: string;
 }
 
 export function normalizePlayerName(name: string) {
@@ -70,6 +74,8 @@ export async function resolvePlayersInTransaction(
       isWinner: candidate.input.isWinner ?? false,
       placement: candidate.input.placement,
       team: candidate.input.team?.trim() || undefined,
+      role: candidate.input.role?.trim() || undefined,
+      faction: candidate.input.faction?.trim() || undefined,
     };
   });
 }

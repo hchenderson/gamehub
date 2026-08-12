@@ -32,6 +32,7 @@ export const gameInputSchema = z
     description: z.string().trim().max(4_000).default(""),
     categories: z.array(trimmedText("Category", 60)).max(20).default([]),
     tags: z.array(trimmedText("Tag", 40)).max(30).default([]),
+    ownershipScope: z.enum(["household", "personal"]).default("household"),
     collectionStatus: z.enum(["owned", "wishlist", "borrowed"]).default("owned"),
     availability: z.enum(["available", "loaned", "unavailable"]).default("available"),
     kind: z.enum(["base", "expansion"]).default("base"),
@@ -60,6 +61,18 @@ export const playerInputSchema = z.object({
   isWinner: z.boolean().default(false),
   placement: z.coerce.number().int().min(1).max(100).optional(),
   team: z.string().trim().max(40).optional(),
+  role: z.string().trim().max(80).optional(),
+  faction: z.string().trim().max(80).optional(),
+});
+
+export const sessionRoundSchema = z.object({
+  label: z.string().trim().min(1).max(80),
+  results: z.array(z.object({
+    playerIndex: z.coerce.number().int().min(0).max(99),
+    score: z.coerce.number().finite().min(-1_000_000).max(1_000_000),
+    isWinner: z.boolean().default(false),
+  })).min(1).max(100),
+  cooperativeOutcome: z.enum(["win", "loss", "draw"]).nullable().default(null),
 });
 
 const playSessionFields = z.object({
@@ -70,29 +83,40 @@ const playSessionFields = z.object({
     tournamentId: z.string().trim().min(1).max(128).optional(),
     playedAt: z.preprocess((value) => value === "" ? undefined : value, z.coerce.date().optional()),
     notes: z.string().trim().max(4_000).optional(),
+    resultType: z.enum(["competitive", "cooperative"]).default("competitive"),
+    cooperativeOutcome: z.enum(["win", "loss", "draw"]).nullable().default(null),
+    rounds: z.array(sessionRoundSchema).max(100).default([]),
   });
 
-export const playSessionInputSchema = playSessionFields
-  .refine((value) => value.players.some((player) => player.isWinner), {
-    message: "At least one player must be marked as a winner",
-    path: ["players"],
-  })
-  .refine(
-    (value) =>
-      new Set(
-        value.players.map((player) =>
-          (player.playerId ?? player.name.trim().toLocaleLowerCase()).normalize("NFKC"),
-        ),
-      ).size === value.players.length,
-    { message: "A player can only appear once in a session", path: ["players"] },
-  );
+export const playSessionInputSchema = playSessionFields.superRefine((value, context) => {
+  if (value.resultType === "competitive" && !value.players.some((player) => player.isWinner)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "At least one player must be marked as a winner", path: ["players"] });
+  }
+  if (value.resultType === "cooperative" && !value.cooperativeOutcome) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "Choose the cooperative result", path: ["cooperativeOutcome"] });
+  }
+  const playerKeys = value.players.map((player) => (player.playerId ?? player.name.trim().toLocaleLowerCase()).normalize("NFKC"));
+  if (new Set(playerKeys).size !== value.players.length) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "A player can only appear once in a session", path: ["players"] });
+  }
+  value.rounds.forEach((round, roundIndex) => {
+    const indexes = round.results.map((result) => result.playerIndex);
+    if (indexes.length !== value.players.length || new Set(indexes).size !== value.players.length || indexes.some((index) => index >= value.players.length)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: "Every session player must have exactly one result in each round", path: ["rounds", roundIndex, "results"] });
+    }
+    if (value.resultType === "competitive" && !round.results.some((result) => result.isWinner)) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: "Mark at least one round winner", path: ["rounds", roundIndex, "results"] });
+    }
+    if (value.resultType === "cooperative" && !round.cooperativeOutcome) {
+      context.addIssue({ code: z.ZodIssueCode.custom, message: "Choose the cooperative result for this round", path: ["rounds", roundIndex, "cooperativeOutcome"] });
+    }
+  });
+});
 
 export const playSessionUpdateSchema = playSessionFields.partial().extend({
   tournamentId: z.string().trim().min(1).max(128).nullable().optional(),
-}).refine(
-  (value) => !value.players || value.players.some((player) => player.isWinner),
-  { message: "At least one player must be marked as a winner", path: ["players"] },
-);
+  revisionReason: z.string().trim().min(3).max(500),
+});
 
 export const tournamentInputSchema = z.object({
   name: trimmedText("Tournament name", 120),
@@ -147,10 +171,18 @@ export const gameNightRsvpSchema = z.object({
   status: z.enum(["yes", "maybe", "no"]),
   guests: z.coerce.number().int().min(0).max(20).default(0),
   comment: z.string().trim().max(500).default(""),
+  acknowledgePersonalGameImpact: z.boolean().default(false),
 });
 
 export const gameNightNominationSchema = z.object({
   gameId: z.string().trim().min(1).max(128),
+});
+
+export const gameLoanInputSchema = z.object({
+  borrowerName: trimmedText("Borrower name", 120),
+  borrowerUserId: z.string().trim().min(1).max(128).regex(/^[^/]+$/, "Invalid borrower").nullable().default(null),
+  dueAt: z.preprocess((value) => value === "" ? null : value, z.coerce.date().nullable().default(null)),
+  notes: z.string().trim().max(1_000).default(""),
 });
 
 export const tournamentMatchResultSchema = z.object({
@@ -183,4 +215,5 @@ export type GameInputRequest = z.input<typeof gameInputSchema>;
 export type PlaySessionInput = z.infer<typeof playSessionInputSchema>;
 export type TournamentInput = z.infer<typeof tournamentInputSchema>;
 export type GameNightInput = z.infer<typeof gameNightInputSchema>;
+export type GameLoanInput = z.infer<typeof gameLoanInputSchema>;
 export type NotificationPreferences = z.infer<typeof notificationPreferencesSchema>;

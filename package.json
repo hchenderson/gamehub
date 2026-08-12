@@ -17,7 +17,9 @@
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
     "migrate:legacy": "tsx scripts/migrate-legacy-firestore.ts",
-    "migrate:v3": "tsx scripts/migrate-v3-upgrades.ts"
+    "migrate:v3": "tsx scripts/migrate-v3-upgrades.ts",
+    "migrate:v4": "tsx scripts/migrate-v4-game-ownership.ts",
+    "migrate:v5": "tsx scripts/migrate-v5-collaboration.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.1.3",

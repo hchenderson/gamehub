@@ -7,6 +7,7 @@ import { requireHousehold } from "@/server/auth";
 import { householdCollection } from "@/server/paths";
 import { resolvePlayersInTransaction } from "@/server/repositories/player-repository";
 import { recordActivity } from "@/server/activity";
+import { assertGameCanBePlayed, getGameOwnershipScope } from "@/lib/game-access";
 
 export interface TournamentMatch {
   id: string;
@@ -140,6 +141,12 @@ export async function addTournament(input: AddTournamentData): Promise<string> {
       context.householdId,
       parsed.playerNames.map((name, index) => ({ playerId: parsed.playerIds?.[index], name })),
     );
+    for (const game of games) {
+      if (parsed.format !== "leaderboard" && getGameOwnershipScope(game.data() ?? {}) === "personal") {
+        throw new Error("Personal games cannot be used for round-robin or elimination brackets because the owner may not appear in every match. Use a leaderboard tournament instead.");
+      }
+      assertGameCanBePlayed(game.data() ?? {}, players);
+    }
     const playerIds = players.map((player) => player.playerId);
     transaction.create(reference, {
       name: parsed.name,
@@ -178,6 +185,12 @@ export async function updateTournament(id: string, input: Partial<AddTournamentD
       context.householdId,
       parsed.playerNames.map((name, index) => ({ playerId: parsed.playerIds?.[index], name })),
     );
+    for (const game of games) {
+      if (parsed.format !== "leaderboard" && getGameOwnershipScope(game.data() ?? {}) === "personal") {
+        throw new Error("Personal games cannot be used for round-robin or elimination brackets because the owner may not appear in every match. Use a leaderboard tournament instead.");
+      }
+      assertGameCanBePlayed(game.data() ?? {}, players);
+    }
     const hasReportedMatches = ((current.get("matches") ?? []) as TournamentMatch[]).some((match) => Object.keys(match.scores ?? {}).length > 0);
     const nextPlayerIds = players.map((player) => player.playerId);
     if (hasReportedMatches && (parsed.format !== current.get("format") || nextPlayerIds.join("|") !== ((current.get("playerIds") ?? []) as string[]).join("|"))) {

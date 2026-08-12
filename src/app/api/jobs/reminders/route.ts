@@ -80,6 +80,45 @@ export async function POST(request: NextRequest) {
         throw error;
       }
     }
+    const loans = await db.collection("households").doc(householdId).collection("gameLoans")
+      .where("status", "==", "active")
+      .where("dueAt", "<=", Timestamp.fromMillis(now + 25 * 60 * 60 * 1_000))
+      .limit(100)
+      .get();
+    for (const loan of loans.docs) {
+      const dueAt = loan.get("dueAt") as Timestamp | null;
+      if (!(dueAt instanceof Timestamp)) continue;
+      const overdue = dueAt.toMillis() < now;
+      const withinReminderWindow = overdue || dueAt.toMillis() >= now + 23 * 60 * 60 * 1_000;
+      if (!withinReminderWindow) continue;
+      const kind = overdue ? "overdue" : "due";
+      const marker = db.collection("jobRuns").doc(`game-loan-${kind}_${householdId}_${loan.id}_${dueAt.toMillis()}`);
+      const shouldSend = await db.runTransaction(async (transaction) => {
+        const existing = await transaction.get(marker);
+        if (existing.exists) return false;
+        transaction.create(marker, { createdAt: Timestamp.fromMillis(now), expiresAt: Timestamp.fromMillis(now + 90 * 24 * 60 * 60 * 1_000), type: `game-loan-${kind}`, householdId, loanId: loan.id });
+        return true;
+      });
+      if (!shouldSend) continue;
+      try {
+        await recordActivity({
+          householdId,
+          actorId: "system",
+          actorName: "GameHub",
+          type: `game.loan_${kind}`,
+          summary: `${String(loan.get("gameNameSnapshot") ?? "A game")} ${overdue ? "is overdue from" : "is due back tomorrow from"} ${String(loan.get("borrowerName") ?? "the borrower")}`,
+          targetType: "game",
+          targetId: String(loan.get("gameId")),
+          notifyUserIds: loan.get("responsibleUserIds") ?? [],
+          href: `/games/${String(loan.get("gameId"))}`,
+        });
+        await marker.update({ status: "completed", completedAt: FieldValue.serverTimestamp() });
+        sent += 1;
+      } catch (error) {
+        await marker.delete().catch(() => undefined);
+        throw error;
+      }
+    }
   }
   return NextResponse.json({ ok: true, householdsChecked: householdIds.length, remindersSent: sent });
 }

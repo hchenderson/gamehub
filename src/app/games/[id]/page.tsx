@@ -22,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 import { Users, Clock, Palette, Star, Calendar, Trophy, Settings } from 'lucide-react';
 import { format } from 'date-fns';
 import { EditSessionDialog, type SerializablePlaySession } from '@/components/log-play/edit-session-dialog';
+import { getGameLoansByGameId } from '@/services/game-loan-service';
+import { LendingDialog } from '@/components/games/lending-dialog';
 
 export const revalidate = 0;
 
@@ -37,9 +39,10 @@ function safelyGetDate(playedAt: string): Date {
 
 export default async function GameDetailsPage({ params }: GameDetailsPageProps) {
   const { id } = await params;
-  const [game, sessions] = await Promise.all([
+  const [game, sessions, loans] = await Promise.all([
     getGameById(id),
     getPlaySessionsByGameId(id),
+    getGameLoansByGameId(id),
   ]);
 
   if (!game) {
@@ -67,8 +70,12 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                  {game.isFavorite && <Badge variant="secondary" className="text-yellow-500 border-yellow-500"><Star className="h-4 w-4 mr-1"/> Favorite</Badge>}
             </div>
             <CardDescription>{game.gameMechanic}</CardDescription>
+            <div className="flex flex-wrap gap-2"><Badge variant={game.ownershipScope === "personal" ? "default" : "secondary"}>{game.ownershipScope === "personal" ? `Personal · ${game.ownerDisplayName ?? "Owner"}` : "Household game"}</Badge><Badge variant="outline">{game.availability}</Badge><Badge variant="outline">{game.collectionStatus}</Badge></div>
           </CardHeader>
           <CardContent className="space-y-4">
+             {game.ownershipScope === "personal" && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">This game can only be logged when {game.ownerDisplayName ?? "its owner"}&apos;s linked household player is included in the session.</p>}
+             {game.playRestriction && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{game.playRestriction}</p>}
+             <LendingDialog game={game} />
              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                 <div className="flex items-center gap-2">
                     <Users className="h-4 w-4 text-muted-foreground" />
@@ -85,6 +92,11 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                 </div>
              </div>
           </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader><CardTitle>Loan history</CardTitle><CardDescription>Checkout and return records retained for this household.</CardDescription></CardHeader>
+          <CardContent>{loans.length ? <Table><TableHeader><TableRow><TableHead>Borrower</TableHead><TableHead>Checked out</TableHead><TableHead>Due</TableHead><TableHead>Returned</TableHead></TableRow></TableHeader><TableBody>{loans.map((loan) => <TableRow key={loan.id}><TableCell>{loan.borrowerName}</TableCell><TableCell>{format(new Date(loan.checkedOutAt), 'PPP')}</TableCell><TableCell>{loan.dueAt ? format(new Date(loan.dueAt), 'PPP') : '—'}</TableCell><TableCell>{loan.returnedAt ? format(new Date(loan.returnedAt), 'PPP') : <Badge>Active</Badge>}</TableCell></TableRow>)}</TableBody></Table> : <p className="py-6 text-center text-sm text-muted-foreground">No loans recorded.</p>}</CardContent>
         </Card>
 
         <Card>
@@ -106,13 +118,13 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                     <TableBody>
                         {sessions.map(session => {
                              const playedAtDate = safelyGetDate(session.playedAt);
-                             const winner = session.players.find(p => p.isWinner);
+                             const winners = session.players.filter(p => p.isWinner);
                              const serializableSession: SerializablePlaySession = JSON.parse(JSON.stringify(session));
                              return (
                                 <TableRow key={session.id}>
                                     <TableCell>{format(playedAtDate, 'PPP')}</TableCell>
-                                    <TableCell>{session.players.map(p => p.name).join(', ')}</TableCell>
-                                    <TableCell className="font-bold">{winner ? winner.name : 'N/A'}</TableCell>
+                                    <TableCell>{session.players.map(p => `${p.name}${p.role ? ` (${p.role})` : ''}${p.faction ? ` · ${p.faction}` : ''}`).join(', ')}{session.rounds.length > 0 && <span className="ml-2 text-xs text-muted-foreground">{session.rounds.length} rounds</span>}</TableCell>
+                                    <TableCell className="font-bold">{session.resultType === 'cooperative' ? `Group ${session.cooperativeOutcome ?? 'result unknown'}` : winners.length ? winners.map((winner) => winner.name).join(', ') : 'N/A'}</TableCell>
                                     <TableCell className="text-right">
                                         {session.canEdit && <EditSessionDialog session={serializableSession} />}
                                     </TableCell>

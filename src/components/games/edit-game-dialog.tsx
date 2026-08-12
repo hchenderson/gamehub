@@ -227,7 +227,7 @@ export function EditGameDialog({ game }: EditGameDialogProps) {
             />
 
             <DialogFooter className="justify-between">
-              <DeleteGameDialog game={game} onClose={() => setOpen(false)} />
+              {game.canArchive ? <DeleteGameDialog game={game} onClose={() => setOpen(false)} /> : <span />}
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Saving...' : 'Save Changes'}
               </Button>

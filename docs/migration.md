@@ -68,3 +68,36 @@ npm run migrate:v3 -- --apply
 ```
 
 Rerun the dry run after apply. It must report zero document updates. V3 never deletes a document and remains compatible with the V2 rollback build.
+
+## V4 game ownership upgrade
+
+V4 adds the ownership policy used by the household and personal library sections. Existing games become household games, so their visibility and play history do not change. The migration never moves or deletes a game.
+
+After taking a current Firestore backup, preview the exact changes:
+
+```bash
+npm run migrate:v4
+```
+
+The dry run also reports any personal game that is missing an owner and refuses to apply until that data is repaired. Apply and then verify idempotence:
+
+```bash
+npm run migrate:v4 -- --apply
+npm run migrate:v4
+```
+
+The final dry run must report zero document updates. Deploy V4 application code only after the backfill is complete so all existing games have an explicit ownership scope.
+
+## V5 collaboration upgrade
+
+V5 prepares existing games and sessions for the lending ledger and richer play results. It adds null loan pointers to games and defaults existing sessions to competitive, single-result sessions with no rounds. Historical scores, winners, timestamps, and participants are unchanged.
+
+After deploying the V5 indexes and taking a current export, run:
+
+```bash
+npm run migrate:v5
+npm run migrate:v5 -- --apply
+npm run migrate:v5
+```
+
+The first dry run identifies any legacy game manually marked `loaned` without a ledger record. Resolve those records before apply; the migration refuses to invent borrower history. The final dry run must report zero updates before the V5 application rollout.

@@ -37,18 +37,20 @@ export interface GameNight {
   nominations: GameNightNomination[];
   votes: Record<string, string[]>;
   recommendations: Array<{ gameId: string; name: string; reason: string; votes: number }>;
+  ownerAttendanceIssues: Array<{ gameId: string; gameName: string; ownerUserId: string; ownerName: string; status: "not-invited" | "awaiting-rsvp" | "maybe" | "declined" }>;
 }
 
 function toIso(value: unknown) {
   return value instanceof Timestamp ? value.toDate().toISOString() : new Date(0).toISOString();
 }
 
-function recommendGames(gameNight: Omit<GameNight, "recommendations">, games: Game[]) {
+function recommendGames(gameNight: Omit<GameNight, "recommendations" | "ownerAttendanceIssues">, games: Game[]) {
   const playerCount = Math.max(1, gameNight.rsvps.filter((rsvp) => rsvp.status === "yes").reduce((total, rsvp) => total + 1 + rsvp.guests, 0));
   const voteCounts = Object.values(gameNight.votes).flat().reduce<Record<string, number>>((counts, gameId) => ({ ...counts, [gameId]: (counts[gameId] ?? 0) + 1 }), {});
   const nominatedIds = new Set(gameNight.nominations.map((nomination) => nomination.gameId));
   return games
     .filter((game) => game.collectionStatus !== "wishlist" && game.availability === "available" && game.kind === "base")
+    .filter((game) => game.ownershipScope === "household" || gameNight.rsvps.some((rsvp) => rsvp.userId === game.ownerUserId && rsvp.status === "yes"))
     .filter((game) => game.minPlayers <= playerCount && game.maxPlayers >= playerCount && game.minTime <= gameNight.durationMinutes)
     .map((game) => ({
       gameId: game.id,
@@ -56,7 +58,7 @@ function recommendGames(gameNight: Omit<GameNight, "recommendations">, games: Ga
       votes: voteCounts[game.id] ?? 0,
       nominated: nominatedIds.has(game.id),
       fit: Math.abs(((game.minTime + game.maxTime) / 2) - gameNight.durationMinutes),
-      reason: `${playerCount}-player fit · ${game.minTime}–${game.maxTime} minutes${game.isFavorite ? " · household favorite" : ""}`,
+      reason: `${playerCount}-player fit · ${game.minTime}–${game.maxTime} minutes${game.isFavorite ? " · household favorite" : ""}${game.ownershipScope === "personal" ? ` · ${game.ownerDisplayName ?? "owner"} attending` : ""}`,
     }))
     .sort((a, b) => Number(b.nominated) - Number(a.nominated) || b.votes - a.votes || a.fit - b.fit || a.name.localeCompare(b.name))
     .slice(0, 5)
@@ -78,7 +80,15 @@ function fromFirestore(document: FirebaseFirestore.QueryDocumentSnapshot | Fireb
     nominations: Array.isArray(data.nominations) ? data.nominations as GameNightNomination[] : [],
     votes: data.votes && typeof data.votes === "object" ? data.votes as Record<string, string[]> : {},
   };
-  return { ...base, recommendations: recommendGames(base, games) };
+  const ownerAttendanceIssues = base.nominations.flatMap((nomination) => {
+    const game = games.find((candidate) => candidate.id === nomination.gameId);
+    if (!game || game.ownershipScope !== "personal" || !game.ownerUserId) return [];
+    const rsvp = base.rsvps.find((candidate) => candidate.userId === game.ownerUserId);
+    if (rsvp?.status === "yes") return [];
+    const status = !base.invitedUserIds.includes(game.ownerUserId) ? "not-invited" : rsvp?.status === "no" ? "declined" : rsvp?.status === "maybe" ? "maybe" : "awaiting-rsvp";
+    return [{ gameId: game.id, gameName: game.name, ownerUserId: game.ownerUserId, ownerName: game.ownerDisplayName ?? "Owner", status } as const];
+  });
+  return { ...base, recommendations: recommendGames(base, games), ownerAttendanceIssues };
 }
 
 export async function getGameNightHubData(): Promise<{ gameNights: GameNight[]; games: Game[]; members: HouseholdMember[]; currentUserId: string; canManage: boolean }> {
@@ -145,9 +155,17 @@ export async function updateGameNightAction(gameNightId: string, input: Omit<Gam
   if (!current.exists || current.get("archivedAt") || current.get("status") !== "planned") throw new Error("That game night can no longer be edited.");
   if (current.get("createdBy") !== context.user.uid && !["owner", "admin"].includes(context.role)) throw new Error("You do not have permission to edit this game night.");
   const memberIds = new Set(members.docs.map((member) => member.id));
+  const nominationGameIds = ((current.get("nominations") ?? []) as GameNightNomination[]).map((nomination) => nomination.gameId);
+  const nominationGames = nominationGameIds.length
+    ? await reference.firestore.getAll(...nominationGameIds.map((gameId) => householdCollection(context.householdId, "games").doc(gameId)))
+    : [];
+  const requiredOwnerIds = nominationGames
+    .filter((game) => game.exists && game.get("ownershipScope") === "personal" && typeof game.get("ownerUserId") === "string")
+    .map((game) => String(game.get("ownerUserId")));
   const invitedUserIds = [...new Set([
     String(current.get("createdBy")),
     ...parsed.invitedUserIds.filter((userId) => memberIds.has(userId)),
+    ...requiredOwnerIds.filter((userId) => memberIds.has(userId)),
   ])];
   await reference.update({
     title: parsed.title,
@@ -172,15 +190,23 @@ export async function updateGameNightAction(gameNightId: string, input: Omit<Gam
   revalidatePath("/game-nights");
 }
 
-export async function rsvpGameNightAction(gameNightId: string, input: { status: "yes" | "maybe" | "no"; guests?: number; comment?: string }) {
+export async function rsvpGameNightAction(gameNightId: string, input: { status: "yes" | "maybe" | "no"; guests?: number; comment?: string; acknowledgePersonalGameImpact?: boolean }) {
   const context = await requireHousehold();
   const parsed = gameNightRsvpSchema.parse(input);
   const reference = householdCollection(context.householdId, "gameNights").doc(gameNightId);
   await reference.firestore.runTransaction(async (transaction) => {
     const current = await transaction.get(reference);
     if (!current.exists || current.get("archivedAt") || current.get("status") !== "planned") throw new Error("That game night is not accepting responses.");
+    const nominations = (current.get("nominations") ?? []) as GameNightNomination[];
+    const nominatedGames = nominations.length
+      ? await transaction.getAll(...nominations.map((nomination) => householdCollection(context.householdId, "games").doc(nomination.gameId)))
+      : [];
+    const affectedPersonalGames = nominatedGames.filter((game) => game.exists && game.get("ownershipScope") === "personal" && game.get("ownerUserId") === context.user.uid);
+    if (parsed.status !== "yes" && affectedPersonalGames.length && !parsed.acknowledgePersonalGameImpact) {
+      throw new Error(`Your attendance is required for: ${affectedPersonalGames.map((game) => String(game.get("name"))).join(", ")}. Confirm that you want to make those games unavailable for this event.`);
+    }
     const rsvps = ((current.get("rsvps") ?? []) as GameNightRsvp[]).filter((rsvp) => rsvp.userId !== context.user.uid);
-    rsvps.push({ userId: context.user.uid, displayName: String(context.user.name ?? context.user.email ?? "Member"), ...parsed });
+    rsvps.push({ userId: context.user.uid, displayName: String(context.user.name ?? context.user.email ?? "Member"), status: parsed.status, guests: parsed.guests, comment: parsed.comment });
     transaction.update(reference, { rsvps, updatedAt: FieldValue.serverTimestamp(), updatedBy: context.user.uid });
   });
   revalidatePath("/game-nights");
@@ -191,18 +217,30 @@ export async function nominateGameAction(gameNightId: string, input: { gameId: s
   const parsed = gameNightNominationSchema.parse(input);
   const reference = householdCollection(context.householdId, "gameNights").doc(gameNightId);
   const gameReference = householdCollection(context.householdId, "games").doc(parsed.gameId);
-  await reference.firestore.runTransaction(async (transaction) => {
+  const nominated = await reference.firestore.runTransaction(async (transaction) => {
     const [current, game] = await transaction.getAll(reference, gameReference);
     if (!current.exists || current.get("status") !== "planned") throw new Error("That game night is closed.");
-    if (!game.exists || game.get("archivedAt") || game.get("availability") === "unavailable") throw new Error("That game is unavailable.");
+    if (!game.exists || game.get("archivedAt") || game.get("availability") === "unavailable" || game.get("availability") === "loaned" || game.get("collectionStatus") === "wishlist") throw new Error("That game is unavailable.");
     const nominations = (current.get("nominations") ?? []) as GameNightNomination[];
-    if (nominations.some((nomination) => nomination.gameId === parsed.gameId)) return;
+    if (nominations.some((nomination) => nomination.gameId === parsed.gameId)) return null;
+    const ownerUserId = game.get("ownershipScope") === "personal" ? String(game.get("ownerUserId") ?? "") : "";
+    if (game.get("ownershipScope") === "personal" && !ownerUserId) throw new Error("This personal game is missing an owner.");
+    if (ownerUserId) {
+      const ownerMembership = await transaction.get(householdRef(context.householdId).collection("members").doc(ownerUserId));
+      if (!ownerMembership.exists) throw new Error("This personal game's owner is no longer in the household.");
+    }
+    const invitedUserIds = [...new Set([...(current.get("invitedUserIds") ?? []) as string[], ...(ownerUserId ? [ownerUserId] : [])])];
     transaction.update(reference, {
-      nominations: [...nominations, { gameId: parsed.gameId, gameName: String(game.get("name")), nominatedBy: context.user.uid }],
+      nominations: [...nominations, { gameId: parsed.gameId, gameName: String(game.get("name")), nominatedBy: context.user.uid, ownerUserId: ownerUserId || null, ownerDisplayName: game.get("ownerDisplayName") ?? null }],
+      invitedUserIds,
       updatedAt: FieldValue.serverTimestamp(),
       updatedBy: context.user.uid,
     });
+    return { gameName: String(game.get("name")), ownerUserId: ownerUserId || null };
   });
+  if (nominated?.ownerUserId && nominated.ownerUserId !== context.user.uid) {
+    await recordActivity({ householdId: context.householdId, actorId: context.user.uid, actorName: String(context.user.name ?? context.user.email ?? "Member"), type: "gameNight.personal_game_nominated", summary: `nominated your personal game ${nominated.gameName}`, targetType: "gameNight", targetId: gameNightId, notifyUserIds: [nominated.ownerUserId], href: "/game-nights" });
+  }
   revalidatePath("/game-nights");
 }
 

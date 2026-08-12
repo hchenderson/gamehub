@@ -44,7 +44,7 @@ service cloud.firestore {
       }
 
       match /{householdData}/{documentId} {
-        allow read: if householdData in ['games', 'players', 'playSessions', 'tournaments', 'gameNights', 'activity', 'tournamentTemplates']
+        allow read: if householdData in ['games', 'players', 'playSessions', 'tournaments', 'gameNights', 'activity', 'tournamentTemplates', 'gameLoans', 'sessionRevisions']
           && isHouseholdMember(householdId);
         // All product writes pass through authenticated server operations. This
         // prevents a browser client from bypassing validation and role checks.

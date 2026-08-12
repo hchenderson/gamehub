@@ -39,6 +39,7 @@ const addGameSchema = z.object({
   minTime: z.coerce.number().min(1, 'Playtime must be at least 1 minute'),
   maxTime: z.coerce.number().min(1, 'Playtime must be at least 1 minute'),
   isFavorite: z.boolean().default(false),
+  ownershipScope: z.enum(['household', 'personal']).default('household'),
 }).refine((data) => data.maxPlayers >= data.minPlayers, {
     message: "Max players must be greater than or equal to min players",
     path: ["maxPlayers"],
@@ -63,6 +64,7 @@ export function AddGameDialog() {
       minTime: 30,
       maxTime: 90,
       isFavorite: false,
+      ownershipScope: 'household',
     },
   });
 
@@ -198,6 +200,18 @@ export function AddGameDialog() {
                     )}
                 />
             </div>
+            <FormField
+              control={form.control}
+              name="ownershipScope"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Library section</FormLabel>
+                  <FormControl><select className="h-10 w-full rounded-md border bg-background px-3" {...field}><option value="household">Household game</option><option value="personal">My personal game</option></select></FormControl>
+                  <FormDescription>Personal games require your linked player identity in every recorded play.</FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             <FormField
               control={form.control}
               name="isFavorite"

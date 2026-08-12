@@ -14,7 +14,10 @@
     { "collectionGroup": "players", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "linkedUserId", "order": "ASCENDING" }, { "fieldPath": "status", "order": "ASCENDING" }] },
     { "collectionGroup": "gameNights", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "archivedAt", "order": "ASCENDING" }, { "fieldPath": "startsAt", "order": "DESCENDING" }] },
     { "collectionGroup": "gameNights", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "startsAt", "order": "ASCENDING" }] },
-    { "collectionGroup": "pushTokens", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "active", "order": "ASCENDING" }, { "fieldPath": "updatedAt", "order": "DESCENDING" }] }
+    { "collectionGroup": "pushTokens", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "active", "order": "ASCENDING" }, { "fieldPath": "updatedAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "gameLoans", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "gameId", "order": "ASCENDING" }, { "fieldPath": "checkedOutAt", "order": "DESCENDING" }] },
+    { "collectionGroup": "gameLoans", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "status", "order": "ASCENDING" }, { "fieldPath": "dueAt", "order": "ASCENDING" }] },
+    { "collectionGroup": "sessionRevisions", "queryScope": "COLLECTION", "fields": [{ "fieldPath": "sessionId", "order": "ASCENDING" }, { "fieldPath": "changedAt", "order": "DESCENDING" }] }
   ],
   "fieldOverrides": []
 }

@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -94,7 +94,7 @@ export function CreateTournamentDialog({ games, allPlayers, templates = [] }: Cr
       toast({
         variant: 'destructive',
         title: 'Error Creating Tournament',
-        description: 'There was a problem creating the tournament. Please try again.',
+        description: error instanceof Error ? error.message : 'There was a problem creating the tournament. Please try again.',
       });
       console.error('Error creating tournament:', error);
     } finally {
@@ -102,7 +102,16 @@ export function CreateTournamentDialog({ games, allPlayers, templates = [] }: Cr
     }
   };
 
-  const gameOptions = games.map(game => ({ value: game.id, label: game.name }));
+  const selectedFormat = useWatch({ control: form.control, name: "format" });
+  const selectedGameIds = useWatch({ control: form.control, name: "gameIds" });
+  const selectedPlayerIds = useWatch({ control: form.control, name: "playerIds" });
+  const selectedPersonalGames = games.filter((game) => selectedGameIds.includes(game.id) && game.ownershipScope === "personal");
+  const missingOwners = selectedPersonalGames.filter((game) => !allPlayers.some((player) => player.linkedUserId === game.ownerUserId && selectedPlayerIds.includes(player.id)));
+  const gameOptions = games.map(game => ({
+    value: game.id,
+    label: `${game.name} · ${game.ownershipScope === "personal" ? `personal (${game.ownerDisplayName ?? "owner"} must play)` : "household"}${game.playRestriction ? ` · ${game.playRestriction}` : ""}`,
+    disabled: !game.isPlayable || (selectedFormat !== "leaderboard" && game.ownershipScope === "personal"),
+  }));
   const playerOptions = allPlayers.map(player => ({ value: player.id, label: player.displayName }));
 
   return (
@@ -134,6 +143,7 @@ export function CreateTournamentDialog({ games, allPlayers, templates = [] }: Cr
               )}
             />
             <FormField control={form.control} name="format" render={({ field }) => <FormItem><FormLabel>Format</FormLabel><FormControl><select className="h-10 w-full rounded-md border bg-background px-3" {...field}><option value="leaderboard">Play-session leaderboard</option><option value="round-robin">Round robin</option><option value="single-elimination">Single elimination</option></select></FormControl><FormMessage /></FormItem>} />
+            {selectedPersonalGames.length > 0 && <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{selectedFormat !== "leaderboard" ? "Personal games only support leaderboard tournaments because their owner cannot be guaranteed in every bracket match." : missingOwners.length ? `Add the linked owner player for: ${missingOwners.map((game) => game.ownerDisplayName ?? game.name).join(", ")}.` : "All personal-game owners are registered in this leaderboard."}</p>}
             <div className="grid grid-cols-3 gap-3">
               <FormField control={form.control} name="winPoints" render={({ field }) => <FormItem><FormLabel>Win</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>} />
               <FormField control={form.control} name="drawPoints" render={({ field }) => <FormItem><FormLabel>Draw</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>} />

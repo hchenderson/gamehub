@@ -30,7 +30,7 @@ gcloud firestore backups list --project=boardgame-hub-5jemd
 
 Quarterly, restore the newest backup into a disposable, billed test project/database. Validate document counts and application smoke tests there, then delete the disposable environment. Never rehearse a restore over production.
 
-The upgrade exports remain at `gs://boardgame-hub-5jemd-firestore-backups/pre-v2-2026-08-11T13-14-43-739Z` and `gs://boardgame-hub-5jemd-firestore-backups/pre-v3-2026-08-11T22-35-00Z`. V3 adds fields without deleting V2 data.
+The upgrade exports remain at `gs://boardgame-hub-5jemd-firestore-backups/pre-v2-2026-08-11T13-14-43-739Z`, `gs://boardgame-hub-5jemd-firestore-backups/pre-v3-2026-08-11T22-35-00Z`, `gs://boardgame-hub-5jemd-firestore-backups/pre-v4-2026-08-12T04-22-28Z`, and `gs://boardgame-hub-5jemd-firestore-backups/pre-v5-2026-08-12T13-46-44Z`. V3 through V5 add fields without deleting prior data.
 
 ## Authentication
 
@@ -47,7 +47,7 @@ Production permits Email/Password and Google sign-in. The App Hosting domain is 
 
 ## Scheduled work
 
-`POST /api/jobs/reminders` sends idempotent 24-hour game-night reminders. Cloud Scheduler calls it hourly with a Google-signed OIDC token from the dedicated `gamehub-scheduler` service account. `JOB_SECRET` is retained only as an emergency/manual-call fallback and should be rotated immediately if exposed.
+`POST /api/jobs/reminders` sends idempotent 24-hour game-night reminders plus game-loan due and overdue notices. Cloud Scheduler calls it hourly with a Google-signed OIDC token from the dedicated `gamehub-scheduler` service account. `JOB_SECRET` is retained only as an emergency/manual-call fallback and should be rotated immediately if exposed.
 
 In-app notifications work without additional services. Optional email requires Firebase’s Trigger Email extension and the `mail` collection. Optional push requires a Firebase Web Push certificate exposed at build time as `NEXT_PUBLIC_FIREBASE_VAPID_KEY`.
 
@@ -58,13 +58,13 @@ BoardGameGeek requires an approved application and bearer token. Store it only a
 ## Release checklist
 
 1. Take or verify a current backup.
-2. Run the V3 migration dry run and review the exact document count.
+2. Run the migration dry run for the release schema (currently V5) and review the exact document count and invalid-record report.
 3. Deploy indexes and wait until every index is ready.
-4. Apply the V3 backfill and rerun it to confirm zero pending changes.
+4. Apply the backfill and rerun it to confirm zero pending changes.
 5. Run typecheck, lint, unit, rules, build, and Playwright checks.
 6. Roll out the exact verified commit to staging and run authenticated smoke tests.
 7. Roll out that commit to production, then verify auth, household isolation, mutations, `/api/health`, and logs.
 
 ## Rollback
 
-Application rollback is an App Hosting rollout to the prior known-good commit. Rules should remain backward-compatible throughout the observation window. The V3 migration only adds fields; no V2 data is deleted, so rolling back application code does not require a data rollback.
+Application rollback is an App Hosting rollout to the prior known-good commit. Rules should remain backward-compatible throughout the observation window. V3 through V5 migrations only add fields; no prior data is deleted, so rolling back application code does not require a data rollback.

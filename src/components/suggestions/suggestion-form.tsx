@@ -227,6 +227,7 @@ export function SuggestionForm() {
                      <Card key={game.id} className="flex flex-col">
                         <CardHeader>
                             <CardTitle className="text-xl">{game.name}</CardTitle>
+                            <p className="text-xs font-medium text-muted-foreground">{game.ownershipScope === "personal" ? `Personal · ${game.ownerDisplayName ?? "Owner"} must play` : "Household game"}</p>
                         </CardHeader>
                         <CardContent className="flex-1 space-y-4">
                             <p className="text-sm text-muted-foreground">{game.gameMechanic}</p>

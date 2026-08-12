@@ -7,11 +7,24 @@ import { requireHousehold } from "@/server/auth";
 import { householdCollection } from "@/server/paths";
 import { enforceRateLimit } from "@/server/rate-limit";
 import { recordActivity } from "@/server/activity";
+import { getGameOwnershipScope, getGamePlayRestriction } from "@/lib/game-access";
+import type { HouseholdRole } from "@/server/auth";
 
 export type AddGameData = GameInputRequest;
 
 export interface Game extends GameInput {
   id: string;
+  ownerUserId?: string;
+  ownerDisplayName?: string;
+  canEdit: boolean;
+  canArchive: boolean;
+  canChangeOwnership: boolean;
+  isPlayable: boolean;
+  playRestriction?: string;
+  activeLoanId?: string;
+  loanedTo?: string;
+  loanDueAt?: string;
+  canLend: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -20,8 +33,13 @@ function timestampToIso(value: unknown): string | undefined {
   return value instanceof Timestamp ? value.toDate().toISOString() : undefined;
 }
 
-function fromFirestore(document: FirebaseFirestore.DocumentSnapshot): Game {
+function fromFirestore(document: FirebaseFirestore.DocumentSnapshot, actorId: string, role: HouseholdRole): Game {
   const data = document.data() ?? {};
+  const ownershipScope = getGameOwnershipScope(data);
+  const ownerUserId = typeof data.ownerUserId === "string" ? data.ownerUserId : undefined;
+  const canManageHousehold = role === "owner" || role === "admin";
+  const ownsPersonalGame = ownershipScope === "personal" && ownerUserId === actorId;
+  const playRestriction = getGamePlayRestriction(data);
   return {
     id: document.id,
     name: String(data.name ?? ""),
@@ -35,6 +53,18 @@ function fromFirestore(document: FirebaseFirestore.DocumentSnapshot): Game {
     description: String(data.description ?? ""),
     categories: Array.isArray(data.categories) ? data.categories.map(String) : [],
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
+    ownershipScope,
+    ownerUserId,
+    ownerDisplayName: typeof data.ownerDisplayName === "string" ? data.ownerDisplayName : undefined,
+    canEdit: ownershipScope === "household" || canManageHousehold || ownsPersonalGame,
+    canArchive: canManageHousehold || ownsPersonalGame,
+    canChangeOwnership: canManageHousehold || ownsPersonalGame,
+    isPlayable: playRestriction === null,
+    playRestriction: playRestriction ?? undefined,
+    activeLoanId: typeof data.activeLoanId === "string" ? data.activeLoanId : undefined,
+    loanedTo: typeof data.loanedTo === "string" ? data.loanedTo : undefined,
+    loanDueAt: timestampToIso(data.loanDueAt),
+    canLend: canManageHousehold || ownsPersonalGame,
     collectionStatus: ["owned", "wishlist", "borrowed"].includes(data.collectionStatus) ? data.collectionStatus : "owned",
     availability: ["available", "loaned", "unavailable"].includes(data.availability) ? data.availability : "available",
     kind: data.kind === "expansion" ? "expansion" : "base",
@@ -50,18 +80,32 @@ function fromFirestore(document: FirebaseFirestore.DocumentSnapshot): Game {
 export async function addGame(input: AddGameData): Promise<string> {
   const context = await requireHousehold();
   const game = gameInputSchema.parse(input);
+  if (game.availability === "loaned") throw new Error("Create the game as available, then use the lending workflow to check it out.");
   const document = householdCollection(context.householdId, "games").doc();
   const normalizedName = game.name.toLocaleLowerCase().normalize("NFKC");
+  const ownerUserId = game.ownershipScope === "personal" ? context.user.uid : null;
+  const ownerDisplayName = game.ownershipScope === "personal"
+    ? String(context.user.name ?? context.user.email ?? "Member")
+    : null;
   await document.firestore.runTransaction(async (transaction) => {
-    const duplicate = await transaction.get(householdCollection(context.householdId, "games").where("normalizedName", "==", normalizedName).where("archivedAt", "==", null).limit(1));
-    if (!duplicate.empty) throw new Error("That game is already in this household.");
+    const duplicate = await transaction.get(householdCollection(context.householdId, "games").where("normalizedName", "==", normalizedName).where("archivedAt", "==", null));
+    const matchingCopy = duplicate.docs.some((candidate) => {
+      const candidateScope = getGameOwnershipScope(candidate.data());
+      return candidateScope === game.ownershipScope && (candidateScope === "household" || candidate.get("ownerUserId") === context.user.uid);
+    });
+    if (matchingCopy) throw new Error(game.ownershipScope === "personal" ? "That game is already in your personal library." : "That game is already in the household library.");
     if (game.parentGameId) {
       const parent = await transaction.get(householdCollection(context.householdId, "games").doc(game.parentGameId));
       if (!parent.exists || parent.get("archivedAt") || parent.get("kind") === "expansion") throw new Error("Choose an active base game as the expansion parent.");
+      const parentScope = getGameOwnershipScope(parent.data() ?? {});
+      if (game.ownershipScope === "household" && parentScope === "personal") throw new Error("A household expansion cannot depend on a personal base game.");
+      if (parentScope === "personal" && parent.get("ownerUserId") !== context.user.uid) throw new Error("A personal expansion cannot depend on another member's personal game.");
     }
     transaction.create(document, {
       ...game,
       normalizedName,
+      ownerUserId,
+      ownerDisplayName,
       createdBy: context.user.uid,
       updatedBy: context.user.uid,
       createdAt: FieldValue.serverTimestamp(),
@@ -96,14 +140,14 @@ export async function getGames(): Promise<Game[]> {
     if (page.size < 500) break;
     cursor = page.docs.at(-1);
   }
-  return documents.map(fromFirestore);
+  return documents.map((document) => fromFirestore(document, context.user.uid, context.role));
 }
 
 export async function getGameById(id: string): Promise<Game | null> {
   const context = await requireHousehold();
   const document = await householdCollection(context.householdId, "games").doc(id).get();
   if (!document.exists || document.get("archivedAt")) return null;
-  return fromFirestore(document);
+  return fromFirestore(document, context.user.uid, context.role);
 }
 
 export async function updateGame(id: string, input: Partial<AddGameData>): Promise<void> {
@@ -112,20 +156,55 @@ export async function updateGame(id: string, input: Partial<AddGameData>): Promi
   await reference.firestore.runTransaction(async (transaction) => {
     const current = await transaction.get(reference);
     if (!current.exists || current.get("archivedAt")) throw new Error("Game not found.");
+    const currentScope = getGameOwnershipScope(current.data() ?? {});
+    const canManageHousehold = context.role === "owner" || context.role === "admin";
+    const ownsPersonalGame = currentScope === "personal" && current.get("ownerUserId") === context.user.uid;
+    if (currentScope === "personal" && !canManageHousehold && !ownsPersonalGame) {
+      throw new Error("Only the personal game owner or a household administrator can edit this game.");
+    }
     const merged = gameInputSchema.parse({ ...current.data(), ...input });
+    const activeLoanId = typeof current.get("activeLoanId") === "string" ? String(current.get("activeLoanId")) : null;
+    if (activeLoanId && merged.availability !== "loaned") throw new Error("Return the active loan before changing this game's availability.");
+    if (!activeLoanId && merged.availability === "loaned") throw new Error("Use the lending workflow to loan a game.");
+    if (merged.ownershipScope !== currentScope) {
+      if (currentScope === "household" && !canManageHousehold) {
+        throw new Error("Only a household administrator can convert a household game to a personal game.");
+      }
+      if (currentScope === "personal" && !canManageHousehold && !ownsPersonalGame) {
+        throw new Error("Only the personal game owner or a household administrator can share this game with the household.");
+      }
+    }
+    const nextOwnerUserId = merged.ownershipScope === "personal"
+      ? (currentScope === "personal" ? current.get("ownerUserId") : context.user.uid)
+      : null;
+    const nextOwnerDisplayName = merged.ownershipScope === "personal"
+      ? (currentScope === "personal" ? current.get("ownerDisplayName") : String(context.user.name ?? context.user.email ?? "Member"))
+      : null;
     const normalizedName = merged.name.toLocaleLowerCase().normalize("NFKC");
-    if (normalizedName !== current.get("normalizedName")) {
-      const duplicate = await transaction.get(householdCollection(context.householdId, "games").where("normalizedName", "==", normalizedName).where("archivedAt", "==", null).limit(2));
-      if (duplicate.docs.some((document) => document.id !== id)) throw new Error("That game is already in this household.");
+    if (normalizedName !== current.get("normalizedName") || merged.ownershipScope !== currentScope) {
+      const duplicate = await transaction.get(householdCollection(context.householdId, "games").where("normalizedName", "==", normalizedName).where("archivedAt", "==", null));
+      const matchingCopy = duplicate.docs.some((candidate) => candidate.id !== id
+        && getGameOwnershipScope(candidate.data()) === merged.ownershipScope
+        && (merged.ownershipScope === "household" || candidate.get("ownerUserId") === nextOwnerUserId));
+      if (matchingCopy) throw new Error(merged.ownershipScope === "personal" ? "That game is already in this personal library." : "That game is already in the household library.");
     }
     if (merged.parentGameId) {
       if (merged.parentGameId === id) throw new Error("A game cannot be its own parent.");
       const parent = await transaction.get(householdCollection(context.householdId, "games").doc(merged.parentGameId));
       if (!parent.exists || parent.get("archivedAt") || parent.get("kind") === "expansion") throw new Error("Choose an active base game as the expansion parent.");
+      const parentScope = getGameOwnershipScope(parent.data() ?? {});
+      if (merged.ownershipScope === "household" && parentScope === "personal") throw new Error("A household expansion cannot depend on a personal base game.");
+      if (parentScope === "personal" && parent.get("ownerUserId") !== nextOwnerUserId) throw new Error("A personal expansion cannot depend on another member's personal game.");
+    }
+    if (currentScope === "household" && merged.ownershipScope === "personal") {
+      const children = await transaction.get(householdCollection(context.householdId, "games").where("parentGameId", "==", id).where("archivedAt", "==", null).limit(1));
+      if (!children.empty) throw new Error("Reassign this game's active expansions before making it personal.");
     }
     transaction.update(reference, {
       ...merged,
       normalizedName,
+      ownerUserId: nextOwnerUserId,
+      ownerDisplayName: nextOwnerDisplayName,
       updatedBy: context.user.uid,
       updatedAt: FieldValue.serverTimestamp(),
     });
@@ -209,10 +288,15 @@ export async function getBggMetadataAction(id: string): Promise<BggGameMetadata>
 }
 
 export async function deleteGame(id: string): Promise<void> {
-  const context = await requireHousehold(["owner", "admin"]);
+  const context = await requireHousehold();
   const reference = householdCollection(context.householdId, "games").doc(id);
   const document = await reference.get();
   if (!document.exists || document.get("archivedAt")) throw new Error("Game not found.");
+  if (document.get("activeLoanId")) throw new Error("Return the active loan before archiving this game.");
+  const isPersonalOwner = getGameOwnershipScope(document.data() ?? {}) === "personal" && document.get("ownerUserId") === context.user.uid;
+  if (!isPersonalOwner && context.role !== "owner" && context.role !== "admin") {
+    throw new Error("Only the personal game owner or a household administrator can archive this game.");
+  }
   const expansions = await householdCollection(context.householdId, "games")
     .where("parentGameId", "==", id)
     .where("archivedAt", "==", null)
