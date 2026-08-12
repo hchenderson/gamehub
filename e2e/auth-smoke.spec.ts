@@ -26,3 +26,9 @@ test("household invite links survive the sign-in redirect", async ({ page }) => 
   await page.goto("/households?invite=ABCD1234");
   await expect(page).toHaveURL(/\/login\?next=%2Fhouseholds%3Finvite%3DABCD1234$/);
 });
+
+test("machine API routes return JSON auth failures instead of login redirects", async ({ request }) => {
+  const response = await request.post("/api/jobs/reminders", { data: {} });
+  expect(response.status()).toBe(401);
+  await expect(response.json()).resolves.toEqual({ error: "Unauthorized" });
+});
