@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -70,17 +70,22 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
         gameIds: data.gameIds,
         playerIds: data.playerIds,
         playerNames: data.playerIds.map((id) => allPlayers.find((player) => player.id === id)?.displayName ?? "Player"),
+        format: tournament.format,
+        winPoints: tournament.winPoints,
+        drawPoints: tournament.drawPoints,
+        lossPoints: tournament.lossPoints,
       });
       toast({
         title: 'Tournament Updated!',
         description: `${data.name} has been successfully updated.`,
       });
       setOpen(false);
+      router.refresh();
     } catch (error) {
       toast({
         variant: 'destructive',
         title: 'Error Updating Tournament',
-        description: 'There was a problem updating the tournament. Please try again.',
+        description: error instanceof Error ? error.message : 'There was a problem updating the tournament. Please try again.',
       });
       console.error('Error updating tournament:', error);
     } finally {
@@ -93,7 +98,11 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
     router.push('/tournaments');
   }
 
-  const gameOptions = allGames.map(game => ({ value: game.id, label: game.name }));
+  const selectedGameIds = useWatch({ control: form.control, name: "gameIds" });
+  const selectedPlayerIds = useWatch({ control: form.control, name: "playerIds" });
+  const selectedPersonalGames = allGames.filter((game) => selectedGameIds.includes(game.id) && game.ownershipScope === "personal");
+  const missingOwners = selectedPersonalGames.filter((game) => !allPlayers.some((player) => player.linkedUserId === game.ownerUserId && selectedPlayerIds.includes(player.id)));
+  const gameOptions = allGames.map(game => ({ value: game.id, label: `${game.name} · ${game.ownershipScope === "personal" ? `personal (${game.ownerDisplayName ?? "owner"} must play)` : "household"}${game.playRestriction ? ` · ${game.playRestriction}` : ""}`, disabled: !game.isPlayable || (tournament.format !== "leaderboard" && game.ownershipScope === "personal") }));
   const playerOptions = allPlayers.map(player => ({ value: player.id, label: player.displayName }));
 
   return (
@@ -142,6 +151,7 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
                 </FormItem>
               )}
             />
+            {selectedPersonalGames.length > 0 && <p role="alert" className="rounded-md bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{tournament.format !== "leaderboard" ? "Personal games cannot be used in this bracket format." : missingOwners.length ? `Add the linked owner player for: ${missingOwners.map((game) => game.ownerDisplayName ?? game.name).join(", ")}.` : "All personal-game owners are registered in this leaderboard."}</p>}
             <FormField
               control={form.control}
               name="playerIds"

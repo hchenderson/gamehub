@@ -1,6 +1,6 @@
 # GameHub
 
-GameHub is a household-scoped board-game tracker for collections, play sessions, durable player statistics, suggestions, and tournaments. One Firebase Authentication account can join multiple households. Every household sees only the games and activity recorded within it, while linked player records preserve a person’s identity across groups.
+GameHub is a household-scoped board-game platform for collections, resilient play logging, durable cross-household identity, private/personal analytics, game-night planning, notifications, suggestions, and match-based tournaments. One Firebase Authentication account can join multiple households. Every household sees only the games and activity recorded within it, while linked player records preserve a person’s identity across groups.
 
 ## Requirements
 
@@ -12,7 +12,7 @@ GameHub is a household-scoped board-game tracker for collections, play sessions,
 ## Local setup
 
 1. Copy `.env.example` to `.env.local` and fill in the Firebase web configuration.
-2. In Firebase Authentication, enable Email/Password and optionally Google sign-in.
+2. In Firebase Authentication, enable Email/Password and optionally Google sign-in. Mirror production's email-enumeration protection and 12-character password policy outside local emulator-only development.
 3. Authenticate the local Admin SDK with `gcloud auth application-default login`, or fill in the three `FIREBASE_ADMIN_*` values.
 4. Install dependencies with `npm ci`.
 5. Start the application with `npm run dev`.
@@ -54,11 +54,16 @@ households/{householdId}
   players/{playerId}
   playSessions/{sessionId}
   tournaments/{tournamentId}
+  tournamentTemplates/{templateId}
+  gameNights/{gameNightId}
+  activity/{activityId}
 
 householdInvites/{inviteCode}
 feedback/{feedbackId}
+users/{userId}/notifications/{notificationId}
 ```
 
 The mirrored membership record makes household switching efficient while `households/{id}/members/{uid}` remains the authorization source. Play sessions store stable `playerId` and `userId` links plus name/game snapshots so later renames or archives do not rewrite history.
 
 See [the architecture and security notes](docs/security-and-data-model.md) and [the legacy migration runbook](docs/migration.md) before operating on production data.
+See [production operations](docs/production-operations.md) for environment isolation, recurring backups, monitoring, scheduled reminders, release gates, and rollback.

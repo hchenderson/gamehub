@@ -3,6 +3,22 @@
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"
   },
+  "apphosting": [
+    {
+      "backendId": "gamehub",
+      "rootDir": ".",
+      "ignore": [
+        "node_modules",
+        ".git",
+        ".next",
+        "firebase-debug.log",
+        "firebase-debug.*.log",
+        "firestore-debug.log",
+        "test-results",
+        "playwright-report"
+      ]
+    }
+  ],
   "emulators": {
     "firestore": {
       "port": 8080

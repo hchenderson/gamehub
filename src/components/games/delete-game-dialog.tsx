@@ -18,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { deleteGameAction } from '@/app/games/actions';
 import { type Game } from '@/services/game-service';
 import { Trash2 } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 interface DeleteGameDialogProps {
   game: Game;
@@ -27,6 +28,7 @@ interface DeleteGameDialogProps {
 export function DeleteGameDialog({ game, onClose }: DeleteGameDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -37,6 +39,7 @@ export function DeleteGameDialog({ game, onClose }: DeleteGameDialogProps) {
         description: `${game.name} has been removed from your collection.`,
       });
       onClose(); // Close the parent Edit dialog
+      router.refresh();
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -61,8 +64,8 @@ export function DeleteGameDialog({ game, onClose }: DeleteGameDialogProps) {
         <AlertDialogHeader>
           <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete the game
-            and all of its associated play sessions.
+            This removes the game from the active library. Existing play history
+            is preserved for household records.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

@@ -5,6 +5,7 @@ import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
   getRedirectResult,
+  sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithRedirect,
   updateProfile,
@@ -38,6 +39,7 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [status, setStatus] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -55,6 +57,7 @@ export function LoginForm() {
     event.preventDefault();
     setPending(true);
     setError("");
+    setStatus("");
     try {
       const auth = getClientAuth();
       const credential = mode === "signup"
@@ -82,6 +85,25 @@ export function LoginForm() {
     }
   };
 
+  const resetPassword = async () => {
+    setError("");
+    setStatus("");
+    if (!email.trim()) {
+      setError("Enter your email address first.");
+      return;
+    }
+    setPending(true);
+    try {
+      await sendPasswordResetEmail(getClientAuth(), email.trim());
+      setStatus("If that email belongs to an account, Firebase has sent a password reset link.");
+    } catch {
+      // Keep the response generic so this form cannot be used to enumerate accounts.
+      setStatus("If that email belongs to an account, Firebase has sent a password reset link.");
+    } finally {
+      setPending(false);
+    }
+  };
+
   return (
     <Card className="w-full max-w-md">
       <CardHeader>
@@ -102,13 +124,16 @@ export function LoginForm() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="password">Password</Label>
-            <Input id="password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} minLength={8} required />
+            <Input id="password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} minLength={mode === "signup" ? 12 : 1} maxLength={128} pattern={mode === "signup" ? "(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9]).{12,128}" : undefined} title={mode === "signup" ? "Use 12 or more characters with upper case, lower case, and a number." : undefined} required />
+            {mode === "signup" && <p className="text-xs text-muted-foreground">Use 12 or more characters with upper case, lower case, and a number.</p>}
           </div>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {status && <p role="status" className="text-sm text-muted-foreground">{status}</p>}
           <Button className="w-full" type="submit" disabled={pending}>
             {pending ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
           </Button>
         </form>
+        {mode === "signin" && <Button className="w-full" type="button" variant="link" onClick={resetPassword} disabled={pending}>Forgot your password?</Button>}
         <Button className="w-full" variant="outline" onClick={google} disabled={pending}>Continue with Google</Button>
         <Button className="w-full" variant="link" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
           {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}

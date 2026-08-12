@@ -9,13 +9,17 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import {
   ACTIVE_HOUSEHOLD_COOKIE,
   requireHousehold,
+  requireRecentUser,
   requireUser,
   type HouseholdRole,
 } from "@/server/auth";
 import {
   householdCreateSchema,
+  householdUpdateSchema,
   inviteCodeSchema,
 } from "@/schemas/domain";
+import { recordActivity } from "@/server/activity";
+import { enforceRateLimit } from "@/server/rate-limit";
 
 export interface HouseholdSummary {
   id: string;
@@ -31,6 +35,13 @@ export interface HouseholdMember {
   email: string;
   role: HouseholdRole;
   joinedAt: string;
+}
+
+export interface HouseholdInvite {
+  code: string;
+  active: boolean;
+  createdAt: string;
+  expiresAt: string;
 }
 
 function createInviteCode() {
@@ -55,7 +66,7 @@ export async function listHouseholds(): Promise<HouseholdSummary[]> {
     .orderBy("joinedAt", "asc")
     .get();
 
-  return snapshot.docs.map((document) => ({
+  return snapshot.docs.filter((document) => !document.get("archivedAt")).map((document) => ({
     id: document.id,
     name: String(document.get("householdName") ?? "Household"),
     role: document.get("role") as HouseholdRole,
@@ -74,6 +85,7 @@ export async function getHouseholdNavigation() {
 
 export async function createHouseholdAction(input: { name: string }) {
   const user = await requireUser();
+  await enforceRateLimit({ key: `household-create_${user.uid}`, limit: 5, windowMs: 60 * 60 * 1_000 });
   const { name } = householdCreateSchema.parse(input);
   const db = getAdminDb();
   const household = db.collection("households").doc();
@@ -95,6 +107,7 @@ export async function createHouseholdAction(input: { name: string }) {
     displayName: user.name ?? user.email ?? "Member",
     email: user.email ?? "",
     role: "owner",
+    playerId: user.uid,
     joinedAt: now,
   });
   batch.set(db.collection("users").doc(user.uid), {
@@ -128,6 +141,15 @@ export async function createHouseholdAction(input: { name: string }) {
   });
 
   await batch.commit();
+  await recordActivity({
+    householdId: household.id,
+    actorId: user.uid,
+    actorName: String(user.name ?? user.email ?? "Member"),
+    type: "household.created",
+    summary: `created ${name}`,
+    targetType: "household",
+    targetId: household.id,
+  });
   const cookieStore = await cookies();
   cookieStore.set(ACTIVE_HOUSEHOLD_COOKIE, household.id, {
     httpOnly: true,
@@ -142,6 +164,7 @@ export async function createHouseholdAction(input: { name: string }) {
 
 export async function joinHouseholdAction(input: { inviteCode: string }) {
   const user = await requireUser();
+  await enforceRateLimit({ key: `household-join_${user.uid}`, limit: 10, windowMs: 15 * 60 * 1_000 });
   const inviteCode = inviteCodeSchema.parse(input.inviteCode);
   const db = getAdminDb();
   const inviteRef = db.collection("householdInvites").doc(inviteCode);
@@ -182,6 +205,7 @@ export async function joinHouseholdAction(input: { inviteCode: string }) {
       displayName: user.name ?? user.email ?? "Member",
       email: user.email ?? "",
       role,
+      playerId: existingMember.get("playerId") ?? user.uid,
       joinedAt: existingMember.get("joinedAt") ?? now,
     }, { merge: true });
     transaction.set(membershipRef, {
@@ -198,7 +222,25 @@ export async function joinHouseholdAction(input: { inviteCode: string }) {
       createdAt: existingPlayer.get("createdAt") ?? now,
       updatedAt: now,
     }, { merge: true });
+    transaction.set(inviteRef.collection("responses").doc(user.uid), {
+      userId: user.uid,
+      displayName: user.name ?? user.email ?? "Member",
+      status: "accepted",
+      respondedAt: now,
+    }, { merge: true });
     return targetHouseholdId;
+  });
+
+  const members = await db.collection("households").doc(householdId).collection("members").get();
+  await recordActivity({
+    householdId,
+    actorId: user.uid,
+    actorName: String(user.name ?? user.email ?? "Member"),
+    type: "household.joined",
+    summary: "joined the household",
+    targetType: "member",
+    targetId: user.uid,
+    notifyUserIds: members.docs.map((document) => document.id),
   });
 
   const cookieStore = await cookies();
@@ -215,13 +257,9 @@ export async function joinHouseholdAction(input: { inviteCode: string }) {
 
 export async function setActiveHouseholdAction(householdId: string) {
   const user = await requireUser();
-  const membership = await getAdminDb()
-    .collection("households")
-    .doc(householdId)
-    .collection("members")
-    .doc(user.uid)
-    .get();
-  if (!membership.exists) throw new Error("You are not a member of that household.");
+  const household = getAdminDb().collection("households").doc(householdId);
+  const [membership, householdDocument] = await Promise.all([household.collection("members").doc(user.uid).get(), household.get()]);
+  if (!membership.exists || !householdDocument.exists || householdDocument.get("archivedAt")) throw new Error("That household is not available to your account.");
 
   const cookieStore = await cookies();
   cookieStore.set(ACTIVE_HOUSEHOLD_COOKIE, householdId, {
@@ -242,7 +280,7 @@ export async function getActiveHouseholdDetails() {
     db.collection("householdInvites")
       .where("householdId", "==", context.householdId)
       .where("active", "==", true)
-      .limit(1)
+      .limit(20)
       .get(),
   ]);
 
@@ -259,9 +297,71 @@ export async function getActiveHouseholdDetails() {
     name: context.householdName,
     role: context.role,
     currentUserId: context.user.uid,
-    inviteCode: inviteSnapshot.docs[0]?.id ?? null,
+    inviteCode: ["owner", "admin"].includes(context.role) ? inviteSnapshot.docs[0]?.id ?? null : null,
+    invites: ["owner", "admin"].includes(context.role) ? inviteSnapshot.docs.map((document) => ({
+      code: document.id,
+      active: document.get("active") === true,
+      createdAt: timestampToIso(document.get("createdAt")),
+      expiresAt: timestampToIso(document.get("expiresAt")),
+    } satisfies HouseholdInvite)) : [],
     members,
   };
+}
+
+export async function renameHouseholdAction(name: string) {
+  const context = await requireHousehold(["owner", "admin"]);
+  const parsed = householdUpdateSchema.parse({ name });
+  const db = getAdminDb();
+  const householdRef = db.collection("households").doc(context.householdId);
+  const members = await householdRef.collection("members").get();
+  const batch = db.batch();
+  const now = FieldValue.serverTimestamp();
+  batch.update(householdRef, { name: parsed.name, updatedAt: now, updatedBy: context.user.uid });
+  members.docs.forEach((member) => {
+    batch.set(db.collection("users").doc(member.id).collection("memberships").doc(context.householdId), {
+      householdName: parsed.name,
+      updatedAt: now,
+    }, { merge: true });
+  });
+  const invites = await db.collection("householdInvites").where("householdId", "==", context.householdId).where("active", "==", true).get();
+  invites.docs.forEach((invite) => batch.update(invite.ref, { householdName: parsed.name, updatedAt: now }));
+  await batch.commit();
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "household.renamed",
+    summary: `renamed the household to ${parsed.name}`,
+    targetType: "household",
+    targetId: context.householdId,
+    notifyUserIds: members.docs.map((member) => member.id),
+  });
+  revalidatePath("/", "layout");
+}
+
+export async function archiveHouseholdAction(confirmation: string) {
+  await requireRecentUser();
+  const context = await requireHousehold(["owner"]);
+  if (confirmation.trim() !== context.householdName) throw new Error("Enter the household name exactly to archive it.");
+  const db = getAdminDb();
+  const householdRef = db.collection("households").doc(context.householdId);
+  const [members, invites] = await Promise.all([
+    householdRef.collection("members").get(),
+    db.collection("householdInvites").where("householdId", "==", context.householdId).where("active", "==", true).get(),
+  ]);
+  const batch = db.batch();
+  const now = FieldValue.serverTimestamp();
+  batch.update(householdRef, { archivedAt: now, archivedBy: context.user.uid, updatedAt: now });
+  members.docs.forEach((member) => batch.set(
+    db.collection("users").doc(member.id).collection("memberships").doc(context.householdId),
+    { archivedAt: now, updatedAt: now },
+    { merge: true },
+  ));
+  invites.docs.forEach((invite) => batch.update(invite.ref, { active: false, revokedAt: now, revokedBy: context.user.uid }));
+  await batch.commit();
+  (await cookies()).delete(ACTIVE_HOUSEHOLD_COOKIE);
+  revalidatePath("/", "layout");
+  redirect("/households");
 }
 
 export async function updateMemberRoleAction(userId: string, role: "admin" | "member") {
@@ -275,10 +375,21 @@ export async function updateMemberRoleAction(userId: string, role: "admin" | "me
   batch.update(memberRef, { role, updatedAt: FieldValue.serverTimestamp(), updatedBy: context.user.uid });
   batch.set(db.collection("users").doc(userId).collection("memberships").doc(context.householdId), { role, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
   await batch.commit();
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "member.role_changed",
+    summary: `changed ${String(member.get("displayName") ?? "a member")} to ${role}`,
+    targetType: "member",
+    targetId: userId,
+    notifyUserIds: [userId],
+  });
   revalidatePath("/households");
 }
 
 export async function transferOwnershipAction(userId: string) {
+  await requireRecentUser();
   const context = await requireHousehold(["owner"]);
   if (userId === context.user.uid) throw new Error("You already own this household.");
   const db = getAdminDb();
@@ -317,6 +428,16 @@ export async function removeMemberAction(userId: string) {
   batch.delete(memberRef);
   batch.delete(db.collection("users").doc(userId).collection("memberships").doc(context.householdId));
   await batch.commit();
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "member.removed",
+    summary: `removed ${String(member.get("displayName") ?? "a member")}`,
+    targetType: "member",
+    targetId: userId,
+    notifyUserIds: [userId],
+  });
   revalidatePath("/households");
 }
 
@@ -355,5 +476,47 @@ export async function rotateInviteCodeAction() {
     active: true,
   });
   await batch.commit();
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "invite.rotated",
+    summary: "regenerated the household invite link",
+    targetType: "invite",
+    targetId: code,
+  });
   revalidatePath("/households");
+}
+
+export async function revokeInviteAction(code: string) {
+  const context = await requireHousehold(["owner", "admin"]);
+  const parsed = inviteCodeSchema.parse(code);
+  const reference = getAdminDb().collection("householdInvites").doc(parsed);
+  const invite = await reference.get();
+  if (!invite.exists || invite.get("householdId") !== context.householdId) throw new Error("Invite not found.");
+  await reference.update({ active: false, revokedAt: FieldValue.serverTimestamp(), revokedBy: context.user.uid });
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "invite.revoked",
+    summary: "revoked a household invitation",
+    targetType: "invite",
+    targetId: parsed,
+  });
+  revalidatePath("/households");
+}
+
+export async function declineHouseholdInviteAction(inviteCode: string) {
+  const user = await requireUser();
+  const code = inviteCodeSchema.parse(inviteCode);
+  const reference = getAdminDb().collection("householdInvites").doc(code);
+  const invite = await reference.get();
+  if (!invite.exists || invite.get("active") !== true) throw new Error("That invitation is no longer available.");
+  await reference.collection("responses").doc(user.uid).set({
+    userId: user.uid,
+    displayName: user.name ?? user.email ?? "Member",
+    status: "declined",
+    respondedAt: FieldValue.serverTimestamp(),
+  }, { merge: true });
 }

@@ -5,6 +5,8 @@ import { Toaster } from '@/components/ui/toaster';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import { AppLayout } from '@/components/layout/app-layout';
 import { Alegreya, Belleza } from 'next/font/google';
+import { WebVitals } from '@/components/operations/web-vitals';
+import { NetworkStatus } from '@/components/operations/network-status';
 
 const bodyFont = Alegreya({ subsets: ['latin'], variable: '--font-body' });
 const headlineFont = Belleza({ subsets: ['latin'], weight: '400', variable: '--font-headline' });
@@ -27,6 +29,8 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/icon.png" />
       </head>
       <body className={cn('min-h-screen bg-background font-body antialiased', bodyFont.variable, headlineFont.variable)} suppressHydrationWarning>
+        <NetworkStatus />
+        <WebVitals />
         <SidebarProvider>
           <AppLayout>{children}</AppLayout>
         </SidebarProvider>

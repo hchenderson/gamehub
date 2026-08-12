@@ -1,0 +1,32 @@
+{
+  "displayName": "GameHub production server errors",
+  "documentation": {
+    "content": "The production project is returning Cloud Run 5xx responses. Inspect App Hosting and Cloud Run request/error logs, then roll back if the latest release is responsible.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "enabled": true,
+  "userLabels": {
+    "service": "gamehub",
+    "environment": "production"
+  },
+  "conditions": [
+    {
+      "displayName": "Any 5xx response in five minutes",
+      "conditionThreshold": {
+        "filter": "resource.type=\"cloud_run_revision\" AND metric.type=\"run.googleapis.com/request_count\" AND metric.label.response_code_class=\"5xx\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_RATE",
+            "crossSeriesReducer": "REDUCE_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0,
+        "duration": "0s",
+        "trigger": { "count": 1 }
+      }
+    }
+  ]
+}

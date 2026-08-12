@@ -4,7 +4,7 @@
 runConfig:
   # Increase this value if you'd like to automatically spin up
   # more instances in response to increased traffic.
-  maxInstances: 1
+  maxInstances: 5
 
 env:
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
@@ -28,3 +28,18 @@ env:
   - variable: FIREBASE_ADMIN_PROJECT_ID
     value: boardgame-hub-5jemd
     availability: [RUNTIME]
+  - variable: JOB_SECRET
+    secret: GAMEHUB_JOB_SECRET
+    availability: [RUNTIME]
+  - variable: SCHEDULER_SERVICE_ACCOUNT
+    value: gamehub-scheduler@boardgame-hub-5jemd.iam.gserviceaccount.com
+    availability: [RUNTIME]
+  - variable: REMINDER_JOB_AUDIENCE
+    value: https://gamehub--boardgame-hub-5jemd.us-central1.hosted.app/api/jobs/reminders
+    availability: [RUNTIME]
+  - variable: APP_URL
+    value: https://gamehub--boardgame-hub-5jemd.us-central1.hosted.app
+    availability: [RUNTIME]
+  - variable: NEXT_SERVER_ACTIONS_ENCRYPTION_KEY
+    secret: GAMEHUB_SERVER_ACTIONS_KEY
+    availability: [BUILD, RUNTIME]

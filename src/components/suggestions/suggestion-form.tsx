@@ -69,7 +69,8 @@ export function SuggestionForm() {
           ? game.gameMechanic.toLowerCase().includes(data.gameMechanic.toLowerCase())
           : true;
         const matchesFavorite = data.isFavorite ? game.isFavorite === true : true;
-        return matchesPlayers && matchesTime && matchesMechanic && matchesFavorite;
+        const canPlay = game.collectionStatus !== 'wishlist' && game.availability === 'available' && game.kind === 'base';
+        return matchesPlayers && matchesTime && matchesMechanic && matchesFavorite && canPlay;
       });
 
       if (filteredGames.length === 0) {
@@ -226,6 +227,7 @@ export function SuggestionForm() {
                      <Card key={game.id} className="flex flex-col">
                         <CardHeader>
                             <CardTitle className="text-xl">{game.name}</CardTitle>
+                            <p className="text-xs font-medium text-muted-foreground">{game.ownershipScope === "personal" ? `Personal · ${game.ownerDisplayName ?? "Owner"} must play` : "Household game"}</p>
                         </CardHeader>
                         <CardContent className="flex-1 space-y-4">
                             <p className="text-sm text-muted-foreground">{game.gameMechanic}</p>

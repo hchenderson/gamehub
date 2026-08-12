@@ -30,6 +30,7 @@ import { useToast } from '@/hooks/use-toast';
 import { type Game } from '@/services/game-service';
 import { addOrUpdateGameAction } from '@/app/games/actions';
 import { DeleteGameDialog } from '@/components/games/delete-game-dialog';
+import { useRouter } from 'next/navigation';
 
 const editGameSchema = z.object({
   name: z.string().min(1, 'Game name is required'),
@@ -55,6 +56,7 @@ export function EditGameDialog({ game }: EditGameDialogProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<EditGameFormValues>({
     resolver: zodResolver(editGameSchema),
@@ -79,6 +81,7 @@ export function EditGameDialog({ game }: EditGameDialogProps) {
         description: `${data.name} has been updated.`,
       });
       setOpen(false);
+      router.refresh();
     } catch (error) {
        toast({
         variant: "destructive",
@@ -224,7 +227,7 @@ export function EditGameDialog({ game }: EditGameDialogProps) {
             />
 
             <DialogFooter className="justify-between">
-              <DeleteGameDialog game={game} onClose={() => setOpen(false)} />
+              {game.canArchive ? <DeleteGameDialog game={game} onClose={() => setOpen(false)} /> : <span />}
               <Button type="submit" disabled={isSubmitting}>
                 {isSubmitting ? 'Saving...' : 'Save Changes'}
               </Button>
