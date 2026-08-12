@@ -14,6 +14,8 @@ firebase apphosting:backends:create --project YOUR_STAGING_PROJECT
 
 Populate the public Firebase values plus `FIREBASE_ADMIN_PROJECT_ID`, `GAMEHUB_JOB_SECRET`, and any optional integration secrets in that environment. Automatic production rollouts stay disabled; promote an already-verified commit intentionally.
 
+If Developer Connect cannot mint a GitHub read token, the checked-in `firebase.json` mapping supports the documented local-source fallback: `firebase deploy --only apphosting:gamehub --project boardgame-hub-5jemd`. Deploy only from a clean, fully validated commit.
+
 Production mounts `GAMEHUB_SERVER_ACTIONS_KEY` as `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` during build and runtime so every App Hosting instance uses the same action-encryption key.
 
 ## Backups and restore drills
