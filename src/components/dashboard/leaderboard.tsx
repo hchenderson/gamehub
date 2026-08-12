@@ -35,15 +35,17 @@ export function Leaderboard({ games, sessions }: LeaderboardProps) {
   }).sort((a, b) => b.plays - a.plays).slice(0, 5);
 
 
-  const playerWins = sessions.flatMap(s => s.players)
-    .filter(p => p.isWinner)
-    .reduce((acc, player) => {
-        acc[player.name] = (acc[player.name] || 0) + 1;
-        return acc;
-    }, {} as Record<string, number>);
+  const playerWins = sessions.reduce((acc, session) => {
+    session.players.filter((player) => player.isWinner).forEach((player) => {
+      const key = player.userId ?? `${session.householdName ?? "household"}:${player.playerId}`;
+      const existing = acc.get(key) ?? { name: player.name, wins: 0 };
+      existing.wins += 1;
+      acc.set(key, existing);
+    });
+    return acc;
+  }, new Map<string, { name: string; wins: number }>());
 
-  const topPlayers = Object.entries(playerWins)
-    .map(([name, wins]) => ({ name, wins }))
+  const topPlayers = [...playerWins.values()]
     .sort((a, b) => b.wins - a.wins)
     .slice(0, 5);
 

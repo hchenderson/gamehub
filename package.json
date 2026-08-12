@@ -13,7 +13,8 @@
     "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts\"",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
-    "migrate:legacy": "tsx scripts/migrate-legacy-firestore.ts"
+    "migrate:legacy": "tsx scripts/migrate-legacy-firestore.ts",
+    "migrate:v3": "tsx scripts/migrate-v3-upgrades.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^4.1.3",
@@ -46,6 +47,7 @@
     "embla-carousel-react": "^8.6.0",
     "firebase": "^12.17.1",
     "firebase-admin": "^14.2.0",
+    "google-auth-library": "^10.9.1",
     "lucide-react": "^0.475.0",
     "next": "16.3.0",
     "react": "^19.2.8",
@@ -70,5 +72,8 @@
     "tsx": "^4.20.3",
     "typescript": "^5",
     "vitest": "^3.2.4"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

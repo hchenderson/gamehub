@@ -1,21 +1,26 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   createHouseholdAction,
+  archiveHouseholdAction,
+  declineHouseholdInviteAction,
   joinHouseholdAction,
   leaveHouseholdAction,
   rotateInviteCodeAction,
+  renameHouseholdAction,
+  revokeInviteAction,
   removeMemberAction,
   setActiveHouseholdAction,
   transferOwnershipAction,
   updateMemberRoleAction,
   type HouseholdMember,
+  type HouseholdInvite,
   type HouseholdSummary,
 } from "@/services/household-service";
 
@@ -27,15 +32,19 @@ interface HouseholdManagerProps {
     role: string;
     currentUserId: string;
     inviteCode: string | null;
+    invites?: HouseholdInvite[];
     members: HouseholdMember[];
   } | null;
 }
 
 export function HouseholdManager({ households, active }: HouseholdManagerProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
   const [name, setName] = useState("");
-  const [inviteCode, setInviteCode] = useState("");
+  const [inviteCode, setInviteCode] = useState(() => (searchParams.get("invite") ?? "").trim().toUpperCase().slice(0, 8));
+  const [householdName, setHouseholdName] = useState(active?.name ?? "");
+  const [archiveConfirmation, setArchiveConfirmation] = useState("");
   const [error, setError] = useState("");
 
   const run = (operation: () => Promise<unknown>) => {
@@ -91,7 +100,10 @@ export function HouseholdManager({ households, active }: HouseholdManagerProps) 
           <CardContent className="space-y-3">
             <Label htmlFor="inviteCode">Invite code</Label>
             <Input id="inviteCode" value={inviteCode} onChange={(event) => setInviteCode(event.target.value.toUpperCase())} maxLength={8} />
-            <Button disabled={pending || inviteCode.length !== 8} onClick={() => run(() => joinHouseholdAction({ inviteCode }))}>Join household</Button>
+            <div className="flex flex-wrap gap-2">
+              <Button disabled={pending || inviteCode.length !== 8} onClick={() => run(() => joinHouseholdAction({ inviteCode }))}>Accept and join</Button>
+              <Button variant="outline" disabled={pending || inviteCode.length !== 8} onClick={() => run(() => declineHouseholdInviteAction(inviteCode))}>Decline</Button>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -108,8 +120,21 @@ export function HouseholdManager({ households, active }: HouseholdManagerProps) 
                 <span className="text-sm">Invite code:</span>
                 <code className="font-bold tracking-widest">{active.inviteCode}</code>
                 {(active.role === "owner" || active.role === "admin") && (
-                  <Button size="sm" variant="outline" disabled={pending} onClick={() => run(rotateInviteCodeAction)}>Rotate code</Button>
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/households?invite=${active.inviteCode}`)}>Copy invite link</Button>
+                    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(rotateInviteCodeAction)}>Regenerate</Button>
+                    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => revokeInviteAction(active.inviteCode!))}>Revoke</Button>
+                  </>
                 )}
+              </div>
+            )}
+            {(active.role === "owner" || active.role === "admin") && (
+              <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-[1fr_auto] md:items-end">
+                <div className="space-y-2">
+                  <Label htmlFor="activeHouseholdName">Household name</Label>
+                  <Input id="activeHouseholdName" value={householdName} onChange={(event) => setHouseholdName(event.target.value)} maxLength={80} />
+                </div>
+                <Button disabled={pending || !householdName.trim() || householdName.trim() === active.name} onClick={() => run(() => renameHouseholdAction(householdName))}>Rename</Button>
               </div>
             )}
             {active.members.map((member) => (
@@ -146,6 +171,16 @@ export function HouseholdManager({ households, active }: HouseholdManagerProps) 
               <div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 p-3">
                 <p className="text-sm text-muted-foreground">Leaving removes your access but preserves this household’s history.</p>
                 <Button variant="destructive" disabled={pending} onClick={() => run(leaveHouseholdAction)}>Leave household</Button>
+              </div>
+            )}
+            {active.role === "owner" && (
+              <div className="space-y-3 rounded-lg border border-destructive/40 p-4">
+                <div><p className="font-medium text-destructive">Archive household</p><p className="text-sm text-muted-foreground">This immediately removes member access while preserving all records for recovery.</p></div>
+                <Label htmlFor="archiveConfirmation">Enter “{active.name}” to confirm</Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input id="archiveConfirmation" value={archiveConfirmation} onChange={(event) => setArchiveConfirmation(event.target.value)} />
+                  <Button variant="destructive" disabled={pending || archiveConfirmation !== active.name} onClick={() => run(() => archiveHouseholdAction(archiveConfirmation))}>Archive household</Button>
+                </div>
               </div>
             )}
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

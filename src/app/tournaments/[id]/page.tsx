@@ -24,6 +24,9 @@ import { Trophy, Gamepad2, Percent, Crown } from 'lucide-react';
 import { format } from 'date-fns';
 import { CompleteTournamentDialog } from '@/components/tournaments/complete-tournament-dialog';
 import { EditTournamentDialog } from '@/components/tournaments/edit-tournament-dialog';
+import { MatchBoard } from '@/components/tournaments/match-board';
+import { SaveTemplateButton } from '@/components/tournaments/save-template-button';
+import { requireHousehold } from '@/server/auth';
 
 export const revalidate = 0;
 
@@ -69,7 +72,8 @@ function calculateLeaderboard(sessions: PlaySession[], playerIds: string[], play
 
 export default async function TournamentDetailsPage({ params }: TournamentDetailsPageProps) {
   const { id } = await params;
-  const tournament = await getTournamentById(id);
+  const [tournament, context] = await Promise.all([getTournamentById(id), requireHousehold()]);
+  const canManage = context.role === "owner" || context.role === "admin";
 
   if (!tournament) {
     return (
@@ -99,8 +103,9 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
       <Header title={tournament.name}>
         {tournament.status === 'Active' && (
           <div className="ml-auto flex items-center gap-2">
+            <SaveTemplateButton tournamentId={tournament.id} />
             <EditTournamentDialog tournament={tournament} allGames={games} allPlayers={allPlayers} />
-            <CompleteTournamentDialog tournamentId={tournament.id} />
+            {canManage && <CompleteTournamentDialog tournamentId={tournament.id} />}
           </div>
         )}
       </Header>
@@ -140,6 +145,8 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
                 </div>
             </CardContent>
         </Card>
+
+        <MatchBoard tournamentId={tournament.id} matches={tournament.matches} playerNames={Object.fromEntries(tournament.playerIds.map((playerId, index) => [playerId, tournament.playerNames[index] ?? "Player"]))} active={tournament.status === "Active"} canManage={canManage} />
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>

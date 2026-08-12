@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { completeTournamentAction } from '@/services/tournament-service';
 import { Trophy } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 interface CompleteTournamentDialogProps {
   tournamentId: string;
@@ -25,6 +26,7 @@ interface CompleteTournamentDialogProps {
 export function CompleteTournamentDialog({ tournamentId }: CompleteTournamentDialogProps) {
   const [isCompleting, setIsCompleting] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const handleComplete = async () => {
     setIsCompleting(true);
@@ -34,6 +36,7 @@ export function CompleteTournamentDialog({ tournamentId }: CompleteTournamentDia
         title: 'Tournament Completed!',
         description: 'The tournament has been marked as completed and a champion has been crowned.',
       });
+      router.refresh();
     } catch (error) {
       toast({
         variant: 'destructive',

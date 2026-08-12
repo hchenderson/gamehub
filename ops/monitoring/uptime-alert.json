@@ -1,0 +1,33 @@
+{
+  "displayName": "GameHub production health check failing",
+  "documentation": {
+    "content": "The public /api/health check has passed from fewer than 80% of probes for five minutes. Verify the latest App Hosting rollout, Firestore connectivity, and application logs.",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "enabled": true,
+  "userLabels": {
+    "service": "gamehub",
+    "environment": "production"
+  },
+  "conditions": [
+    {
+      "displayName": "GameHub health check pass rate below 80%",
+      "conditionThreshold": {
+        "filter": "resource.type=\"uptime_url\" AND metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.label.check_id=\"gamehub-production-health-t7MvW-5__dg\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_FRACTION_TRUE",
+            "crossSeriesReducer": "REDUCE_MEAN",
+            "groupByFields": ["metric.label.check_id"]
+          }
+        ],
+        "comparison": "COMPARISON_LT",
+        "thresholdValue": 0.8,
+        "duration": "300s",
+        "trigger": { "count": 1 }
+      }
+    }
+  ]
+}

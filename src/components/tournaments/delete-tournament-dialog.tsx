@@ -60,8 +60,8 @@ export function DeleteTournamentDialog({ tournament, onClose }: DeleteTournament
         <AlertDialogHeader>
           <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
           <AlertDialogDescription>
-            This action cannot be undone. This will permanently delete the tournament
-            and all of its associated play sessions.
+            This archives the tournament from active views. Associated play sessions
+            remain preserved in household history.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

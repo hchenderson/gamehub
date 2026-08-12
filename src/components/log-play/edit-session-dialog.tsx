@@ -47,8 +47,10 @@ import { DeleteSessionDialog } from './delete-session-dialog';
 const playerSchema = z.object({
   playerId: z.string().optional(),
   name: z.string().min(1, 'Player name is required'),
-  score: z.coerce.number().min(0, 'Score must be a positive number'),
+  score: z.coerce.number().finite().min(-1_000_000).max(1_000_000),
   isWinner: z.boolean().default(false),
+  placement: z.preprocess((value) => value === "" || value == null ? undefined : value, z.coerce.number().int().min(1).max(100).optional()),
+  team: z.string().max(40).optional(),
 });
 
 const logPlaySchema = z.object({
@@ -56,6 +58,8 @@ const logPlaySchema = z.object({
   playTime: z.coerce.number().min(1, 'Playtime must be at least 1 minute'),
   players: z.array(playerSchema).min(1, 'At least one player is required'),
   tournamentId: z.string().optional(),
+  playedAt: z.string().min(1, 'Choose when the game was played'),
+  notes: z.string().max(4000).optional(),
 }).refine(data => {
     const winnerCount = data.players.filter(p => p.isWinner).length;
     return winnerCount >= 1;
@@ -65,6 +69,12 @@ const logPlaySchema = z.object({
 });
 
 type LogPlayFormValues = z.infer<typeof logPlaySchema>;
+
+function toLocalDateTime(value: string) {
+  const date = new Date(value);
+  const offset = date.getTimezoneOffset() * 60_000;
+  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+}
 
 // Create a serializable version of the PlaySession for client components
 export type SerializablePlaySession = Omit<PlaySession, 'playedAt' | 'updatedAt'> & {
@@ -111,6 +121,8 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
       playTime: session.playTime,
       players: session.players,
       tournamentId: session.tournamentId || 'none',
+      playedAt: toLocalDateTime(session.playedAt),
+      notes: session.notes ?? '',
     },
   });
 
@@ -124,7 +136,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
     try {
         const updateData = {
             ...data,
-            playedAt: new Date(session.playedAt),
+            playedAt: new Date(data.playedAt),
             tournamentId: data.tournamentId === 'none' ? null : data.tournamentId,
         }
         await updatePlaySession(session.id, updateData);
@@ -153,7 +165,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
             <span className="sr-only">Edit Session</span>
         </Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Edit Play Session</DialogTitle>
           <DialogDescription>
@@ -203,6 +215,10 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
                 )}
                 />
             </div>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FormField control={form.control} name="playedAt" render={({ field }) => <FormItem><FormLabel>Date and time</FormLabel><FormControl><Input type="datetime-local" {...field} /></FormControl><FormMessage /></FormItem>} />
+              <FormField control={form.control} name="notes" render={({ field }) => <FormItem><FormLabel>Notes</FormLabel><FormControl><Input placeholder="Optional table notes" {...field} /></FormControl><FormMessage /></FormItem>} />
+            </div>
              <FormField
               control={form.control}
               name="tournamentId"
@@ -228,7 +244,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
             />
 
             <div>
-              <FormLabel>Players & Scores</FormLabel>
+              <FormLabel>Players, teams & scores</FormLabel>
               <ScrollArea className="h-60 rounded-md border mt-2">
                 <div className="p-4 space-y-3">
                     {fields.map((field, index) => (
@@ -246,6 +262,8 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
                             </FormItem>
                         )}
                         />
+                        <FormField control={form.control} name={`players.${index}.placement`} render={({ field }) => <FormItem className="w-20"><FormLabel className="text-xs">Place</FormLabel><FormControl><Input type="number" min={1} {...field} value={field.value ?? ""} /></FormControl></FormItem>} />
+                        <FormField control={form.control} name={`players.${index}.team`} render={({ field }) => <FormItem className="w-24"><FormLabel className="text-xs">Team</FormLabel><FormControl><Input {...field} value={field.value ?? ""} /></FormControl></FormItem>} />
                         <FormField
                         control={form.control}
                         name={`players.${index}.score`}
@@ -285,7 +303,7 @@ export function EditSessionDialog({ session }: EditSessionDialogProps) {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => append({ name: '', score: 0, isWinner: false })}
+                  onClick={() => append({ name: '', score: 0, isWinner: false, placement: undefined, team: '' })}
                   className="mt-3"
                 >
                   <PlusCircle className="mr-2 h-4 w-4" />

@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Gamepad2, Home, LayoutDashboard, Lightbulb, MessageSquare, PlusSquare, Users, Swords } from "lucide-react";
+import { Bell, CalendarDays, Gamepad2, Home, LayoutDashboard, Lightbulb, MessageSquare, PlusSquare, Settings, Users, Swords } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import {
   SidebarContent,
@@ -23,6 +23,7 @@ const links = [
   { href: "/games", label: "My Games", icon: Gamepad2 },
   { href: "/log-play", label: "Log a Play", icon: PlusSquare },
   { href: "/players", label: "Players", icon: Users },
+  { href: "/game-nights", label: "Game Nights", icon: CalendarDays },
   { href: "/tournaments", label: "Tournaments", icon: Swords },
   { href: "/suggestions", label: "Suggestions", icon: Lightbulb },
 ];
@@ -30,6 +31,8 @@ const links = [
 const secondaryLinks = [
     { href: "/households", label: "Households", icon: Home },
     { href: "/feedback", label: "Feedback", icon: MessageSquare },
+    { href: "/activity", label: "Activity", icon: Bell },
+    { href: "/account", label: "Account", icon: Settings },
 ];
 
 export function SidebarNav() {

@@ -114,7 +114,7 @@ export default async function GameDetailsPage({ params }: GameDetailsPageProps) 
                                     <TableCell>{session.players.map(p => p.name).join(', ')}</TableCell>
                                     <TableCell className="font-bold">{winner ? winner.name : 'N/A'}</TableCell>
                                     <TableCell className="text-right">
-                                        <EditSessionDialog session={serializableSession} />
+                                        {session.canEdit && <EditSessionDialog session={serializableSession} />}
                                     </TableCell>
                                 </TableRow>
                              )

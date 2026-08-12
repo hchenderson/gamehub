@@ -28,6 +28,7 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { addOrUpdateGameAction } from '@/app/games/actions';
+import { useRouter } from 'next/navigation';
 
 const addGameSchema = z.object({
   name: z.string().min(1, 'Game name is required'),
@@ -49,6 +50,7 @@ export function AddGameDialog() {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<AddGameFormValues>({
     resolver: zodResolver(addGameSchema),
@@ -74,6 +76,7 @@ export function AddGameDialog() {
       });
       form.reset();
       setOpen(false);
+      router.refresh();
     } catch (error) {
        toast({
         variant: "destructive",

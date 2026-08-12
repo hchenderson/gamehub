@@ -50,3 +50,21 @@ The operation uses original game/session/tournament IDs and merge writes, so it 
 - Keep legacy collections read-only and retained through the rollback window.
 
 Only archive legacy collections after the new application has been verified and a second post-migration backup exists.
+
+## V3 additive upgrade
+
+The product-upgrade migration is separate from the legacy copy. It only backfills metadata defaults, normalized game names, tournament formats, and member-to-player links in existing household documents.
+
+Dry run:
+
+```bash
+npm run migrate:v3
+```
+
+Apply after a current backup and index deployment:
+
+```bash
+npm run migrate:v3 -- --apply
+```
+
+Rerun the dry run after apply. It must report zero document updates. V3 never deletes a document and remains compatible with the V2 rollback build.

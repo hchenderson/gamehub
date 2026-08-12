@@ -9,6 +9,8 @@ export interface PlayerReferenceInput {
   name: string;
   score?: number;
   isWinner?: boolean;
+  placement?: number;
+  team?: string;
 }
 
 export interface ResolvedPlayerReference {
@@ -17,6 +19,8 @@ export interface ResolvedPlayerReference {
   name: string;
   score: number;
   isWinner: boolean;
+  placement?: number;
+  team?: string;
 }
 
 export function normalizePlayerName(name: string) {
@@ -64,6 +68,8 @@ export async function resolvePlayersInTransaction(
       name: document.exists ? String(document.get("displayName")) : candidate.input.name.trim(),
       score: candidate.input.score ?? 0,
       isWinner: candidate.input.isWinner ?? false,
+      placement: candidate.input.placement,
+      team: candidate.input.team?.trim() || undefined,
     };
   });
 }

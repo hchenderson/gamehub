@@ -1,7 +1,7 @@
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { getAuth } from "firebase/auth";
 
-function getClientApp() {
+export function getClientApp() {
   if (getApps().length) return getApp();
 
   const config = {

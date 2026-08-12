@@ -70,12 +70,17 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
         gameIds: data.gameIds,
         playerIds: data.playerIds,
         playerNames: data.playerIds.map((id) => allPlayers.find((player) => player.id === id)?.displayName ?? "Player"),
+        format: tournament.format,
+        winPoints: tournament.winPoints,
+        drawPoints: tournament.drawPoints,
+        lossPoints: tournament.lossPoints,
       });
       toast({
         title: 'Tournament Updated!',
         description: `${data.name} has been successfully updated.`,
       });
       setOpen(false);
+      router.refresh();
     } catch (error) {
       toast({
         variant: 'destructive',

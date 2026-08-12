@@ -25,15 +25,20 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { addTournament, type AddTournamentData } from '@/services/tournament-service';
+import { addTournament, type AddTournamentData, type TournamentTemplate } from '@/services/tournament-service';
 import { Game } from '@/services/game-service';
 import { MultiSelect } from '@/components/ui/multi-select';
 import type { HouseholdPlayer } from '@/services/player-service';
+import { useRouter } from 'next/navigation';
 
 const tournamentSchema = z.object({
   name: z.string().min(3, 'Tournament name must be at least 3 characters long'),
   gameIds: z.array(z.string()).min(1, 'Please select at least one game'),
   playerIds: z.array(z.string()).min(2, 'Please select at least two players'),
+  format: z.enum(['leaderboard', 'round-robin', 'single-elimination']),
+  winPoints: z.coerce.number().int().min(0),
+  drawPoints: z.coerce.number().int().min(0),
+  lossPoints: z.coerce.number().int().min(0),
 });
 
 type TournamentFormValues = z.infer<typeof tournamentSchema>;
@@ -41,12 +46,14 @@ type TournamentFormValues = z.infer<typeof tournamentSchema>;
 interface CreateTournamentDialogProps {
   games: Game[];
   allPlayers: HouseholdPlayer[];
+  templates?: TournamentTemplate[];
 }
 
-export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDialogProps) {
+export function CreateTournamentDialog({ games, allPlayers, templates = [] }: CreateTournamentDialogProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
+  const router = useRouter();
 
   const form = useForm<TournamentFormValues>({
     resolver: zodResolver(tournamentSchema),
@@ -54,6 +61,10 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
       name: '',
       gameIds: [],
       playerIds: [],
+      format: 'leaderboard',
+      winPoints: 3,
+      drawPoints: 1,
+      lossPoints: 0,
     },
   });
 
@@ -66,6 +77,10 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
         playerIds: data.playerIds,
         playerNames: data.playerIds.map((id) => allPlayers.find((player) => player.id === id)?.displayName ?? "Player"),
         status: 'Active',
+        format: data.format,
+        winPoints: data.winPoints,
+        drawPoints: data.drawPoints,
+        lossPoints: data.lossPoints,
       };
       await addTournament(tournamentData);
       toast({
@@ -74,6 +89,7 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
       });
       form.reset();
       setOpen(false);
+      router.refresh();
     } catch (error) {
       toast({
         variant: 'destructive',
@@ -103,6 +119,7 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            {templates.length > 0 && <FormItem><FormLabel>Start from template</FormLabel><select className="h-10 w-full rounded-md border bg-background px-3" defaultValue="" onChange={(event) => { const template = templates.find((candidate) => candidate.id === event.target.value); if (!template) return; form.setValue("gameIds", template.gameIds); form.setValue("format", template.format); form.setValue("winPoints", template.winPoints); form.setValue("drawPoints", template.drawPoints); form.setValue("lossPoints", template.lossPoints); }}><option value="">No template</option>{templates.map((template) => <option key={template.id} value={template.id}>{template.name} · {template.format}</option>)}</select></FormItem>}
             <FormField
               control={form.control}
               name="name"
@@ -116,6 +133,12 @@ export function CreateTournamentDialog({ games, allPlayers }: CreateTournamentDi
                 </FormItem>
               )}
             />
+            <FormField control={form.control} name="format" render={({ field }) => <FormItem><FormLabel>Format</FormLabel><FormControl><select className="h-10 w-full rounded-md border bg-background px-3" {...field}><option value="leaderboard">Play-session leaderboard</option><option value="round-robin">Round robin</option><option value="single-elimination">Single elimination</option></select></FormControl><FormMessage /></FormItem>} />
+            <div className="grid grid-cols-3 gap-3">
+              <FormField control={form.control} name="winPoints" render={({ field }) => <FormItem><FormLabel>Win</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>} />
+              <FormField control={form.control} name="drawPoints" render={({ field }) => <FormItem><FormLabel>Draw</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>} />
+              <FormField control={form.control} name="lossPoints" render={({ field }) => <FormItem><FormLabel>Loss</FormLabel><FormControl><Input type="number" {...field} /></FormControl></FormItem>} />
+            </div>
             <FormField
               control={form.control}
               name="gameIds"

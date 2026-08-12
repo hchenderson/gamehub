@@ -6,9 +6,10 @@ import { PlaysOverTimeChart } from '@/components/dashboard/plays-over-time-chart
 import { Leaderboard } from '@/components/dashboard/leaderboard';
 import { RecentPlays } from '@/components/dashboard/recent-plays';
 import { BookOpen, Trophy, Users, History } from 'lucide-react';
-import { getGames } from '@/services/game-service';
-import { getPlaySessions } from '@/services/play-session-service';
 import { format } from 'date-fns';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
+import { getStatisticsData } from '@/services/statistics-service';
 
 export const revalidate = 0;
 
@@ -19,8 +20,8 @@ function safelyGetDate(playedAt: string): Date {
 }
 
 
-async function getDashboardStats() {
-  const [games, sessions] = await Promise.all([getGames(), getPlaySessions()]);
+async function getDashboardStats(scope: "household" | "personal", days: number) {
+  const { games, sessions, wins, winRate, streak, householdCount } = await getStatisticsData({ scope, days });
 
   const totalGames = games.length;
   const totalSessions = sessions.length;
@@ -46,16 +47,18 @@ async function getDashboardStats() {
 
   let mostWins = { name: 'N/A', wins: 0 };
   if (sessions.length > 0) {
-     const winCounts = sessions.flatMap(s => s.players)
-        .filter(p => p.isWinner)
-        .reduce((acc, player) => {
-            acc[player.name] = (acc[player.name] || 0) + 1;
-            return acc;
-        }, {} as Record<string, number>);
+     const winCounts = sessions.reduce((counts, session) => {
+       session.players.filter((player) => player.isWinner).forEach((player) => {
+         const key = player.userId ?? `${session.householdName ?? "household"}:${player.playerId}`;
+         const entry = counts.get(key) ?? { name: player.name, wins: 0 };
+         entry.wins += 1;
+         counts.set(key, entry);
+       });
+       return counts;
+     }, new Map<string, { name: string; wins: number }>());
 
-     if (Object.keys(winCounts).length > 0) {
-        const topPlayerName = Object.keys(winCounts).reduce((a, b) => winCounts[a] > winCounts[b] ? a : b);
-        mostWins = { name: topPlayerName, wins: winCounts[topPlayerName] };
+     if (winCounts.size > 0) {
+        mostWins = [...winCounts.values()].sort((left, right) => right.wins - left.wins || left.name.localeCompare(right.name))[0]!;
      }
   }
 
@@ -87,17 +90,25 @@ async function getDashboardStats() {
     games,
     sessions,
     chartData,
+    wins,
+    winRate,
+    streak,
+    householdCount,
   };
 }
 
 
-export default async function DashboardPage() {
-    const { totalGames, totalSessions, mostPlayedGame, mostWins, games, sessions, chartData } = await getDashboardStats();
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ scope?: string; days?: string }> }) {
+  const query = await searchParams;
+  const scope = query.scope === "personal" ? "personal" : "household";
+  const days = [30, 90, 180, 365].includes(Number(query.days)) ? Number(query.days) : 180;
+  const { totalGames, totalSessions, mostPlayedGame, mostWins, games, sessions, chartData, wins, winRate, streak, householdCount } = await getDashboardStats(scope, days);
 
   return (
     <div className="flex min-h-screen w-full flex-col">
       <Header title="Dashboard" />
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3"><div><p className="font-medium">{scope === "personal" ? `Private personal view across ${householdCount} household${householdCount === 1 ? "" : "s"}` : "Shared household view"}</p><p className="text-sm text-muted-foreground">Statistics include the last {days} days. Personal results are only visible to you.</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant={scope === "household" ? "default" : "outline"} asChild><Link href={`/?scope=household&days=${days}`}>Household</Link></Button><Button size="sm" variant={scope === "personal" ? "default" : "outline"} asChild><Link href={`/?scope=personal&days=${days}`}>My stats</Link></Button>{[30, 90, 180, 365].map((value) => <Button key={value} size="sm" variant={days === value ? "secondary" : "ghost"} asChild><Link href={`/?scope=${scope}&days=${value}`}>{value}d</Link></Button>)}</div></div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           <StatCard
             title="Games in Collection"
@@ -105,9 +116,10 @@ export default async function DashboardPage() {
             icon={BookOpen}
           />
           <StatCard
-            title="Total Sessions"
-            value={totalSessions.toString()}
+            title={scope === "personal" ? "My Wins" : "Total Sessions"}
+            value={String(scope === "personal" ? wins : totalSessions)}
             icon={Users}
+            description={scope === "personal" ? `${winRate}% win rate · ${streak}-day streak` : undefined}
           />
           <StatCard
             title="Most Wins"
@@ -134,7 +146,7 @@ export default async function DashboardPage() {
             </div>
         </div>
 
-        <RecentPlays games={games} sessions={sessions} />
+        <RecentPlays games={games} sessions={sessions} canEdit={scope === "household"} />
       </main>
     </div>
   );

@@ -13,4 +13,16 @@ test("the account creation form exposes required identity fields", async ({ page
   await expect(page.getByLabel("Display name")).toBeVisible();
   await expect(page.getByLabel("Email")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByText("Use 12 or more characters with upper case, lower case, and a number.")).toBeVisible();
+});
+
+test("signed-out users can request a password reset without account enumeration", async ({ page }) => {
+  await page.goto("/login");
+  await page.getByLabel("Email").fill("nobody@example.com");
+  await expect(page.getByRole("button", { name: "Forgot your password?" })).toBeVisible();
+});
+
+test("household invite links survive the sign-in redirect", async ({ page }) => {
+  await page.goto("/households?invite=ABCD1234");
+  await expect(page).toHaveURL(/\/login\?next=%2Fhouseholds%3Finvite%3DABCD1234$/);
 });

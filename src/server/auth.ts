@@ -36,6 +36,14 @@ export async function requireUser(): Promise<DecodedIdToken> {
   return user;
 }
 
+export async function requireRecentUser(maxAgeSeconds = 15 * 60): Promise<DecodedIdToken> {
+  const user = await requireUser();
+  if (!user.auth_time || Math.floor(Date.now() / 1_000) - user.auth_time > maxAgeSeconds) {
+    throw new Error("For security, sign out and sign in again before making this change.");
+  }
+  return user;
+}
+
 export async function requireHousehold(
   allowedRoles: HouseholdRole[] = ["owner", "admin", "member"],
 ): Promise<HouseholdContext> {
@@ -60,7 +68,6 @@ export async function requireHousehold(
       .doc(user.uid)
       .collection("memberships")
       .orderBy("joinedAt", "asc")
-      .limit(100)
       .get();
     const candidates = membershipMirrors.docs
       .map((document) => document.id)

@@ -69,7 +69,8 @@ export function SuggestionForm() {
           ? game.gameMechanic.toLowerCase().includes(data.gameMechanic.toLowerCase())
           : true;
         const matchesFavorite = data.isFavorite ? game.isFavorite === true : true;
-        return matchesPlayers && matchesTime && matchesMechanic && matchesFavorite;
+        const canPlay = game.collectionStatus !== 'wishlist' && game.availability === 'available' && game.kind === 'base';
+        return matchesPlayers && matchesTime && matchesMechanic && matchesFavorite && canPlay;
       });
 
       if (filteredGames.length === 0) {

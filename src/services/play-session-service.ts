@@ -13,6 +13,8 @@ import { resolvePlayersInTransaction } from "@/server/repositories/player-reposi
 import { getGames } from "./game-service";
 import { getActiveTournaments } from "./tournament-service";
 import { getPlayers } from "./player-service";
+import { enforceRateLimit } from "@/server/rate-limit";
+import { recordActivity } from "@/server/activity";
 
 export interface Player {
   playerId: string;
@@ -20,6 +22,8 @@ export interface Player {
   name: string;
   score: number;
   isWinner: boolean;
+  placement?: number;
+  team?: string;
 }
 
 export type AddPlaySessionData = Omit<PlaySessionInput, "playedAt"> & { playedAt?: Date | string };
@@ -35,6 +39,8 @@ export interface PlaySession {
   notes?: string;
   playedAt: string;
   updatedAt?: string;
+  householdName?: string;
+  canEdit?: boolean;
 }
 
 function toIso(value: unknown) {
@@ -43,7 +49,7 @@ function toIso(value: unknown) {
   throw new Error("A stored play session has an invalid timestamp.");
 }
 
-function fromFirestore(document: FirebaseFirestore.DocumentSnapshot): PlaySession {
+function fromFirestore(document: FirebaseFirestore.DocumentSnapshot, userId?: string, canManage = false): PlaySession {
   const data = document.data() ?? {};
   return {
     id: document.id,
@@ -55,16 +61,22 @@ function fromFirestore(document: FirebaseFirestore.DocumentSnapshot): PlaySessio
     notes: data.notes ? String(data.notes) : undefined,
     playedAt: toIso(data.playedAt),
     updatedAt: data.updatedAt ? toIso(data.updatedAt) : undefined,
+    canEdit: canManage || data.createdBy === userId,
   };
 }
 
 export async function addPlaySession(input: AddPlaySessionData): Promise<string> {
   const context = await requireHousehold();
+  await enforceRateLimit({ key: `play-create_${context.user.uid}`, limit: 60, windowMs: 60 * 60 * 1_000 });
   const parsed = playSessionInputSchema.parse(input);
   const db = householdCollection(context.householdId, "playSessions").firestore;
-  const sessionRef = householdCollection(context.householdId, "playSessions").doc();
+  const sessionRef = parsed.clientRequestId
+    ? householdCollection(context.householdId, "playSessions").doc(`request_${parsed.clientRequestId}`)
+    : householdCollection(context.householdId, "playSessions").doc();
 
   await db.runTransaction(async (transaction) => {
+    const existing = await transaction.get(sessionRef);
+    if (existing.exists) return;
     const gameRef = householdCollection(context.householdId, "games").doc(parsed.gameId);
     const game = await transaction.get(gameRef);
     if (!game.exists || game.get("archivedAt")) throw new Error("The selected game is unavailable.");
@@ -94,12 +106,24 @@ export async function addPlaySession(input: AddPlaySessionData): Promise<string>
       players,
       tournamentId: parsed.tournamentId ?? null,
       notes: parsed.notes ?? null,
+      clientRequestId: parsed.clientRequestId ?? null,
       playedAt: parsed.playedAt ? Timestamp.fromDate(parsed.playedAt) : FieldValue.serverTimestamp(),
       createdBy: context.user.uid,
       createdAt: FieldValue.serverTimestamp(),
       updatedAt: FieldValue.serverTimestamp(),
       archivedAt: null,
     });
+  });
+
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "play.created",
+    summary: "logged a play session",
+    targetType: "playSession",
+    targetId: sessionRef.id,
+    href: `/games/${parsed.gameId}`,
   });
 
   revalidatePath("/", "layout");
@@ -115,6 +139,9 @@ export async function updatePlaySession(id: string, input: UpdatePlaySessionData
   await db.runTransaction(async (transaction) => {
     const current = await transaction.get(sessionRef);
     if (!current.exists || current.get("archivedAt")) throw new Error("Play session not found.");
+    if (current.get("createdBy") !== context.user.uid && !["owner", "admin"].includes(context.role)) {
+      throw new Error("Only the person who logged this session or a household administrator can edit it.");
+    }
     const currentTournamentId = current.get("tournamentId") ? String(current.get("tournamentId")) : null;
     if (currentTournamentId) {
       const currentTournament = await transaction.get(householdCollection(context.householdId, "tournaments").doc(currentTournamentId));
@@ -155,6 +182,15 @@ export async function updatePlaySession(id: string, input: UpdatePlaySessionData
       updatedAt: FieldValue.serverTimestamp(),
     });
   });
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "play.updated",
+    summary: "edited a play session",
+    targetType: "playSession",
+    targetId: id,
+  });
   revalidatePath("/", "layout");
 }
 
@@ -163,6 +199,9 @@ export async function deletePlaySession(id: string): Promise<void> {
   const reference = householdCollection(context.householdId, "playSessions").doc(id);
   const current = await reference.get();
   if (!current.exists || current.get("archivedAt")) throw new Error("Play session not found.");
+  if (current.get("createdBy") !== context.user.uid && !["owner", "admin"].includes(context.role)) {
+    throw new Error("Only the person who logged this session or a household administrator can delete it.");
+  }
   if (current.get("tournamentId")) {
     const tournament = await householdCollection(context.householdId, "tournaments").doc(String(current.get("tournamentId"))).get();
     if (tournament.exists && tournament.get("status") === "Completed") {
@@ -170,6 +209,15 @@ export async function deletePlaySession(id: string): Promise<void> {
     }
   }
   await reference.update({ archivedAt: FieldValue.serverTimestamp(), archivedBy: context.user.uid });
+  await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "play.archived",
+    summary: "deleted a play session",
+    targetType: "playSession",
+    targetId: id,
+  });
   revalidatePath("/", "layout");
 }
 
@@ -184,7 +232,7 @@ export async function getPlaySessions(limit = 250): Promise<PlaySession[]> {
     .orderBy("playedAt", "desc")
     .limit(Math.min(Math.max(limit, 1), 500))
     .get();
-  return snapshot.docs.map(fromFirestore);
+  return snapshot.docs.map((document) => fromFirestore(document, context.user.uid, ["owner", "admin"].includes(context.role)));
 }
 
 export async function getPlaySessionsByGameId(gameId: string): Promise<PlaySession[]> {
@@ -195,7 +243,7 @@ export async function getPlaySessionsByGameId(gameId: string): Promise<PlaySessi
     .orderBy("playedAt", "desc")
     .limit(250)
     .get();
-  return snapshot.docs.map(fromFirestore);
+  return snapshot.docs.map((document) => fromFirestore(document, context.user.uid, ["owner", "admin"].includes(context.role)));
 }
 
 export async function getPlaySessionsByTournamentId(tournamentId: string): Promise<PlaySession[]> {
@@ -206,10 +254,10 @@ export async function getPlaySessionsByTournamentId(tournamentId: string): Promi
     .orderBy("playedAt", "desc")
     .limit(500)
     .get();
-  return snapshot.docs.map(fromFirestore);
+  return snapshot.docs.map((document) => fromFirestore(document, context.user.uid, ["owner", "admin"].includes(context.role)));
 }
 
 export async function getGamesAndTournamentsForSession() {
-  const [games, tournaments, players] = await Promise.all([getGames(), getActiveTournaments(), getPlayers()]);
-  return { games, tournaments, players };
+  const [context, games, tournaments, players, recent] = await Promise.all([requireHousehold(), getGames(), getActiveTournaments(), getPlayers(), getPlaySessions(1)]);
+  return { games, tournaments, players, recentSession: recent[0] ?? null, draftKey: `gamehub-play-draft_${context.user.uid}_${context.householdId}` };
 }

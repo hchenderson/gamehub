@@ -4,6 +4,8 @@ import { Header } from "@/components/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { getPlayers } from "@/services/player-service";
 import { getPlaySessions } from "@/services/play-session-service";
+import { PlayerIdentityManager } from "@/components/players/player-identity-manager";
+import { requireHousehold } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -43,11 +45,12 @@ async function getPlayerStats(): Promise<PlayerStats[]> {
 }
 
 export default async function PlayersPage() {
-  const players = await getPlayerStats();
+  const [players, householdPlayers, context] = await Promise.all([getPlayerStats(), getPlayers(), requireHousehold()]);
   return (
     <div className="flex min-h-screen w-full flex-col">
       <Header title="Player Stats" />
       <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
+        <PlayerIdentityManager players={householdPlayers} canManage={context.role === "owner" || context.role === "admin"} />
         {players.length ? (
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {players.map((player) => (
