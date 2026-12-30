@@ -16,6 +16,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { updateGame } from "@/services/game-service";
 import { checkoutGameAction } from "@/services/game-loan-service";
 import { mergePlayersAction } from "@/services/player-service";
+import { getStatisticsData } from "@/services/statistics-service";
 import { addPlaySession as savePlay, deletePlaySession, updatePlaySession, type AddPlaySessionData } from "@/services/play-session-service";
 
 type PlayInput = Pick<AddPlaySessionData, "gameId" | "playTime" | "players"> & Partial<AddPlaySessionData>;
@@ -181,5 +182,25 @@ describe("choosing the lettering on a box", () => {
     expect((await reference.get()).data()).toMatchObject({ name: "Azul", boxColor: "Blue", lettering: "western" });
     await updateGame("game-1", { boxColor: "Red" });
     expect((await reference.get()).get("lettering")).toBe("western");
+  });
+});
+
+describe("adding up one person's wins", () => {
+  it("covers every household and plays from before a name was claimed", async () => {
+    const db = getAdminDb();
+    const other = db.collection("households").doc("away");
+    const memberships = db.collection("users").doc("owner-uid").collection("memberships");
+    await db.recursiveDelete(other);
+    await Promise.all([memberships.doc("home").set({ role: "owner" }), memberships.doc("away").set({ role: "member" })]);
+    await other.collection("players").doc("guest_me").set({ displayName: "Me", status: "active", linkedUserId: "owner-uid" });
+    const play = (players: unknown[]) => ({ gameId: "g", gameNameSnapshot: "Moss", playTime: 30, playedAt: new Date(), archivedAt: null, players });
+    const rival = { playerId: "guest_1", name: "Guest", score: 1, isWinner: false };
+    await household().collection("playSessions").add(play([{ playerId: "owner-uid", userId: "owner-uid", name: "Owner", score: 9, isWinner: true }, rival]));
+    await other.collection("playSessions").add(play([{ playerId: "guest_me", name: "Me", score: 9, isWinner: true }, rival]));
+    await other.collection("playSessions").add(play([{ playerId: "guest_me", name: "Me", score: 0, isWinner: false }, { ...rival, isWinner: true }]));
+    await other.collection("playSessions").add(play([{ ...rival, isWinner: true }]));
+    const mine = await getStatisticsData({ scope: "personal" });
+    expect([mine.sessions.length, mine.wins, mine.winRate]).toEqual([3, 2, 67]);
+    expect((await getStatisticsData()).sessions).toHaveLength(1);
   });
 });

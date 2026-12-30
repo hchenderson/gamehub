@@ -42,11 +42,15 @@ export async function getStatisticsData(options: StatisticsOptions = {}) {
     const gameQuery = db.collection("households").doc(householdId).collection("games").where("archivedAt", "==", null).orderBy("name");
     const activeSessions = db.collection("households").doc(householdId).collection("playSessions").where("archivedAt", "==", null);
     const sessionQuery = (cutoff ? activeSessions.where("playedAt", ">=", cutoff) : activeSessions).orderBy("playedAt", "desc");
-    const [household, games, sessions] = await Promise.all([
+    const [household, games, sessions, ownPlayers] = await Promise.all([
       db.collection("households").doc(householdId).get(),
       allDocuments(gameQuery),
       allDocuments(sessionQuery),
+      personal ? db.collection("households").doc(householdId).collection("players").where("linkedUserId", "==", user.uid).get() : null,
     ]);
+    // Plays logged before someone claimed their name carry only the player ID, not the account.
+    const ownPlayerIds = new Set(ownPlayers?.docs.map((document) => document.id));
+    const isMe = (player: PlaySession["players"][number]) => player.userId === user.uid || ownPlayerIds.has(player.playerId);
     const gameRows = games.map((document) => ({
       id: personal ? `${householdId}:${document.id}` : document.id,
       sourceGameId: document.id,
@@ -72,11 +76,12 @@ export async function getStatisticsData(options: StatisticsOptions = {}) {
         resultType: document.get("resultType") === "cooperative" ? "cooperative" : "competitive", cooperativeOutcome: document.get("cooperativeOutcome") ?? null, rounds: document.get("rounds") ?? [],
         canEdit: !personal && (["owner", "admin"].includes(context.role) || document.get("createdBy") === user.uid),
       })) as Array<PlaySession & { sourceSessionId: string; householdId: string; householdName: string }>;
-    return { games: gameRows, sessions: personal ? sessionRows.filter((session) => session.players.some((player) => player.userId === user.uid)) : sessionRows };
+    return { games: gameRows, sessions: personal ? sessionRows.filter((session) => session.players.some(isMe)) : sessionRows,
+      wins: sessionRows.filter((session) => session.players.some((player) => player.isWinner && (!personal || isMe(player)))).length };
   }));
   const games = bundles.flatMap((bundle) => bundle.games);
   const sessions = bundles.flatMap((bundle) => bundle.sessions).sort((a, b) => b.playedAt.localeCompare(a.playedAt));
-  const wins = sessions.filter((session) => session.players.some((player) => personal ? player.userId === user.uid && player.isWinner : player.isWinner)).length;
+  const wins = bundles.reduce((total, bundle) => total + bundle.wins, 0);
   const activeDays = [...new Set(sessions.map((session) => session.playedAt.slice(0, 10)))].sort().reverse();
   let streak = 0;
   const today = new Date().toISOString().slice(0, 10);
