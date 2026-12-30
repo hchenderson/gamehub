@@ -67,9 +67,9 @@ export async function requireHousehold(
       .collection("users")
       .doc(user.uid)
       .collection("memberships")
-      .orderBy("joinedAt", "asc")
       .get();
-    const candidates = membershipMirrors.docs
+    const joined = (document: FirebaseFirestore.DocumentSnapshot) => document.get("joinedAt")?.toMillis?.() ?? 0;
+    const candidates = [...membershipMirrors.docs].sort((a, b) => joined(a) - joined(b))
       .map((document) => document.id)
       .filter((householdId) => householdId !== selectedHouseholdId);
     for (const householdId of candidates) {

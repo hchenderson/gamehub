@@ -13,7 +13,7 @@ vi.mock("@/server/auth", () => ({
 }));
 
 import { getAdminDb } from "@/lib/firebase/admin";
-import { updateGame } from "@/services/game-service";
+import { importGamesAction, updateGame } from "@/services/game-service";
 import { checkoutGameAction } from "@/services/game-loan-service";
 import { mergePlayersAction } from "@/services/player-service";
 import { getStatisticsData } from "@/services/statistics-service";
@@ -202,5 +202,20 @@ describe("adding up one person's wins", () => {
     const mine = await getStatisticsData({ scope: "personal" });
     expect([mine.sessions.length, mine.wins, mine.winRate]).toEqual([3, 2, 67]);
     expect((await getStatisticsData()).sessions).toHaveLength(1);
+  });
+});
+
+describe("uploading a list of games", () => {
+  it("adds new games, leaves existing ones alone and is safe to repeat", async () => {
+    const game = (name: string) => ({ name, gameMechanic: "Board game", minPlayers: 2, maxPlayers: 4, minTime: 30, maxTime: 60 });
+    const list = [game("AZUL"), game("Moss"), game("moss"), game("Vesper")];
+    expect(await importGamesAction(list, "household")).toEqual({ added: 2, skipped: 2 });
+    expect(await importGamesAction(list, "household")).toEqual({ added: 0, skipped: 4 });
+    const saved = await household().collection("games").get();
+    expect(saved.docs.map((document) => document.get("name")).sort()).toEqual(["Azul", "Moss", "Vesper"]);
+    expect(saved.docs.find((document) => document.get("name") === "Moss")!.data()).toMatchObject({ normalizedName: "moss", ownershipScope: "household", createdBy: "owner-uid", archivedAt: null });
+    expect(await importGamesAction([game("Moss")], "personal")).toEqual({ added: 1, skipped: 0 });
+    await expect(importGamesAction([game("Fine"), { ...game("Bad"), maxPlayers: 1 }], "household")).rejects.toThrow();
+    expect((await household().collection("games").get()).size).toBe(4);
   });
 });

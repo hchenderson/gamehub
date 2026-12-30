@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { Home } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -16,15 +16,14 @@ export function HouseholdSwitcher() {
   const [households, setHouseholds] = useState<HouseholdSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    getHouseholdNavigation().then((result) => {
-      if (!active) return;
-      setHouseholds(result.households);
-      setActiveId(result.activeId);
-    }).catch(() => undefined);
-    return () => { active = false; };
-  }, []);
+  // The menu stays mounted while pages change, so load the list again after a visit to the
+  // Household page (creating, joining, renaming or leaving one) and whenever the menu opens.
+  const onHouseholdPage = usePathname().startsWith("/households");
+  const load = useCallback(() => getHouseholdNavigation().then((result) => {
+    setHouseholds(result.households);
+    setActiveId(result.activeId);
+  }).catch(() => undefined), []);
+  useEffect(() => { void load(); }, [load, onHouseholdPage]);
 
   if (!households.length) return null;
 
@@ -34,6 +33,7 @@ export function HouseholdSwitcher() {
       <Select
         value={activeId ?? undefined}
         disabled={pending}
+        onOpenChange={(open) => { if (open) void load(); }}
         onValueChange={(householdId) => {
           setActiveId(householdId);
           startTransition(async () => {

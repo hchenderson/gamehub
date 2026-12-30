@@ -129,6 +129,52 @@ export async function addGame(input: AddGameData): Promise<string> {
   return document.id;
 }
 
+/** Adds many games at once. Names already on the same shelf are skipped, so repeating an upload is safe. */
+export async function importGamesAction(input: AddGameData[], ownershipScope: "household" | "personal"): Promise<{ added: number; skipped: number }> {
+  const context = await requireHousehold();
+  if (!Array.isArray(input) || input.length < 1 || input.length > 100) throw new Error("Add between 1 and 100 games at a time.");
+  await enforceRateLimit({ key: `game-import_${context.user.uid}`, limit: 60, windowMs: 60 * 60 * 1_000 });
+  const games = input.map((entry) => gameInputSchema.parse({ ...entry, ownershipScope, availability: "available", parentGameId: null }));
+  const collection = householdCollection(context.householdId, "games");
+  const personal = ownershipScope === "personal";
+  const added = await collection.firestore.runTransaction(async (transaction) => {
+    const existing = await transaction.get(collection.where("archivedAt", "==", null));
+    const taken = new Set(existing.docs
+      .filter((document) => getGameOwnershipScope(document.data()) === ownershipScope && (!personal || document.get("ownerUserId") === context.user.uid))
+      .map((document) => String(document.get("name") ?? "").toLocaleLowerCase().normalize("NFKC")));
+    let count = 0;
+    for (const game of games) {
+      const normalizedName = game.name.toLocaleLowerCase().normalize("NFKC");
+      if (taken.has(normalizedName)) continue;
+      taken.add(normalizedName);
+      count += 1;
+      transaction.create(collection.doc(), {
+        ...game,
+        normalizedName,
+        ownerUserId: personal ? context.user.uid : null,
+        ownerDisplayName: personal ? String(context.user.name ?? context.user.email ?? "Member") : null,
+        createdBy: context.user.uid,
+        updatedBy: context.user.uid,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+        archivedAt: null,
+      });
+    }
+    return count;
+  });
+  if (added) await recordActivity({
+    householdId: context.householdId,
+    actorId: context.user.uid,
+    actorName: String(context.user.name ?? context.user.email ?? "Member"),
+    type: "game.created",
+    summary: `added ${added} ${added === 1 ? "game" : "games"} from a list`,
+    targetType: "game",
+    href: "/games",
+  });
+  revalidatePath("/", "layout");
+  return { added, skipped: games.length - added };
+}
+
 export async function getGames(): Promise<Game[]> {
   const context = await requireHousehold();
   const query = householdCollection(context.householdId, "games")

@@ -63,15 +63,15 @@ export async function listHouseholds(): Promise<HouseholdSummary[]> {
     .collection("users")
     .doc(user.uid)
     .collection("memberships")
-    .orderBy("joinedAt", "asc")
     .get();
 
+  // Sorted here because a Firestore sort would leave out any membership without a join date.
   return snapshot.docs.filter((document) => !document.get("archivedAt")).map((document) => ({
     id: document.id,
     name: String(document.get("householdName") ?? "Household"),
     role: document.get("role") as HouseholdRole,
     joinedAt: timestampToIso(document.get("joinedAt")),
-  }));
+  })).sort((a, b) => a.joinedAt.localeCompare(b.joinedAt) || a.name.localeCompare(b.name));
 }
 
 export async function getHouseholdNavigation() {
