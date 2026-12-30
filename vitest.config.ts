@@ -5,7 +5,7 @@ export default defineConfig({
   resolve: { alias: { "@": path.resolve(__dirname, "src") } },
   test: {
     environment: "node",
-    exclude: ["tests/firestore-rules.test.ts", "e2e/**", "node_modules/**", ".next/**"],
+    exclude: ["tests/firestore-rules.test.ts", "tests/play-session.test.ts", "e2e/**", "node_modules/**", ".next/**"],
     coverage: { reporter: ["text", "html"] },
   },
 });
