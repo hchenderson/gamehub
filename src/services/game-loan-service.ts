@@ -83,7 +83,7 @@ export async function checkoutGameAction(gameId: string, input: GameLoanInput): 
     const [game, borrower] = await transaction.getAll(...reads);
     if (!game.exists || game.get("archivedAt")) throw new Error("Game not found.");
     if (!canManageGame(game.data() ?? {}, context.user.uid, context.role)) throw new Error("Only a household administrator or this personal game's owner can lend it.");
-    if (game.get("collectionStatus") === "wishlist" || game.get("availability") !== "available" || game.get("activeLoanId")) throw new Error("This game is not available to lend.");
+    if (game.get("collectionStatus") === "wishlist" || (game.get("availability") ?? "available") !== "available" || game.get("activeLoanId")) throw new Error("This game is not available to lend.");
     if (borrowerMember && !borrower?.exists) throw new Error("The selected borrower is not in this household.");
     const borrowerName = borrower?.exists ? String(borrower.get("displayName") ?? parsed.borrowerName) : parsed.borrowerName;
     const ownerUserId = getGameOwnershipScope(game.data() ?? {}) === "personal" ? String(game.get("ownerUserId")) : null;

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/utils";
 import { useState, useTransition } from "react";
 import { getMessaging, getToken, isSupported } from "firebase/messaging";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export function PushSetup() {
       if (!token) throw new Error("Firebase did not return a push token.");
       await registerPushTokenAction(token);
       setMessage("Push notifications are enabled on this device.");
-    } catch (caught) { setMessage(caught instanceof Error ? caught.message : "Push setup failed."); }
+    } catch (caught) { setMessage(errorText(caught, "Push setup failed.")); }
   });
   return <div className="space-y-2"><Button type="button" size="sm" variant="outline" disabled={pending} onClick={enable}>Enable push on this device</Button>{message && <p role="status" className="text-xs text-muted-foreground">{message}</p>}</div>;
 }

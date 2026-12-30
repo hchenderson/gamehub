@@ -190,10 +190,14 @@ export async function updatePlaySession(id: string, input: UpdatePlaySessionData
     let tournament: FirebaseFirestore.DocumentSnapshot | null = null;
     if (tournamentId) {
       tournament = await transaction.get(householdCollection(context.householdId, "tournaments").doc(tournamentId));
-      if (!tournament.exists || tournament.get("archivedAt") || tournament.get("status") !== "Active") {
-        throw new Error("The selected tournament is not active.");
+      const removed = !tournament.exists || Boolean(tournament.get("archivedAt"));
+      if (removed && tournamentId === currentTournamentId) {
+        // The play stays linked to a tournament that has since been removed.
+        tournament = null;
+      } else {
+        if (removed || tournament.get("status") !== "Active") throw new Error("The selected tournament is not active.");
+        if (!(tournament.get("gameIds") as string[]).includes(gameId)) throw new Error("That game is not part of the tournament.");
       }
-      if (!(tournament.get("gameIds") as string[]).includes(gameId)) throw new Error("That game is not part of the tournament.");
     }
     const resolvedPlayers = parsed.players
       ? await resolvePlayersInTransaction(transaction, context.householdId, parsed.players)
@@ -245,7 +249,7 @@ export async function updatePlaySession(id: string, input: UpdatePlaySessionData
       playTime: validated.playTime,
       players: effectivePlayers,
       tournamentId: validated.tournamentId ?? null,
-      notes: validated.notes ?? null,
+      notes: validated.notes || null,
       playedAt: validated.playedAt ? Timestamp.fromDate(validated.playedAt) : current.get("playedAt"),
       resultType: validated.resultType,
       cooperativeOutcome: validated.cooperativeOutcome,
@@ -329,6 +333,13 @@ export async function getPlaySessionsByTournamentId(tournamentId: string): Promi
     .limit(500)
     .get();
   return snapshot.docs.map((document) => fromFirestore(document, context.user.uid, ["owner", "admin"].includes(context.role)));
+}
+
+export async function getPlaySessionById(id: string): Promise<PlaySession | null> {
+  const context = await requireHousehold();
+  const document = await householdCollection(context.householdId, "playSessions").doc(id).get();
+  if (!document.exists || document.get("archivedAt")) return null;
+  return fromFirestore(document, context.user.uid, ["owner", "admin"].includes(context.role));
 }
 
 export async function getPlaySessionRevisions(sessionId: string): Promise<SessionRevision[]> {

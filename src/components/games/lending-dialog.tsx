@@ -2,14 +2,16 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Handshake } from "lucide-react";
-import type { Game } from "@/services/game-service";
-import { checkoutGameAction, getLendingOptionsAction, returnGameAction } from "@/services/game-loan-service";
+import { PlayDate } from "@/components/play-date";
+import { GameBox } from "@/components/games/game-box";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Field, FormError, selectClass } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { errorText } from "@/lib/utils";
+import { checkoutGameAction, getLendingOptionsAction, returnGameAction } from "@/services/game-loan-service";
+import type { Game } from "@/services/game-service";
 
 interface MemberOption { userId: string; displayName: string }
 
@@ -26,50 +28,45 @@ export function LendingDialog({ game }: { game: Game }) {
 
   useEffect(() => {
     if (!open || game.activeLoanId) return;
-    getLendingOptionsAction().then(setMembers).catch(() => setError("Borrower options could not be loaded."));
+    getLendingOptionsAction().then(setMembers).catch(() => setError("The list of household members didn't load. You can still type a name."));
   }, [game.activeLoanId, open]);
 
-  const checkout = () => startTransition(async () => {
+  const lend = (event: React.FormEvent) => {
+    event.preventDefault();
+    const member = members.find((entry) => entry.userId === borrowerUserId);
+    if (!member && !borrowerName.trim()) { setError("Say who's borrowing it."); return; }
+    startTransition(async () => {
+      setError("");
+      try {
+        await checkoutGameAction(game.id, { borrowerName: member?.displayName ?? borrowerName, borrowerUserId: member?.userId ?? null, dueAt: dueAt ? new Date(`${dueAt}T12:00:00`) : null, notes });
+        setOpen(false);
+        router.refresh();
+      } catch (caught) { setError(errorText(caught, "The loan wasn't saved. Check the return date is in the future, then try again.")); }
+    });
+  };
+  const giveBack = () => game.activeLoanId && startTransition(async () => {
     setError("");
-    try {
-      const selectedMember = members.find((member) => member.userId === borrowerUserId);
-      await checkoutGameAction(game.id, {
-        borrowerName: selectedMember?.displayName ?? borrowerName,
-        borrowerUserId: selectedMember?.userId ?? null,
-        dueAt: dueAt ? new Date(`${dueAt}T12:00:00`) : null,
-        notes,
-      });
-      setOpen(false);
-      router.refresh();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "The game could not be checked out."); }
-  });
-
-  const checkIn = () => game.activeLoanId && startTransition(async () => {
-    setError("");
-    try {
-      await returnGameAction(game.id, game.activeLoanId!);
-      setOpen(false);
-      router.refresh();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "The game could not be returned."); }
+    try { await returnGameAction(game.id, game.activeLoanId!); setOpen(false); router.refresh(); }
+    catch (caught) { setError(errorText(caught, "The game wasn't marked as returned. Try again.")); }
   });
 
   if (!game.canLend) return null;
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button variant="outline"><Handshake className="mr-1 h-4 w-4" />{game.activeLoanId ? "Loan details" : "Lend"}</Button></DialogTrigger>
-    <DialogContent className="sm:max-w-md">
-      <DialogHeader><DialogTitle>{game.activeLoanId ? `Return ${game.name}` : `Lend ${game.name}`}</DialogTitle><DialogDescription>{game.activeLoanId ? "Check the game back into this library. Its loan history will be retained." : "Record who has the game and optionally set a return date."}</DialogDescription></DialogHeader>
-      {game.activeLoanId ? <div className="space-y-4">
-        <div className="rounded-md bg-muted p-3 text-sm"><p><strong>Borrower:</strong> {game.loanedTo ?? "Unknown"}</p><p><strong>Due:</strong> {game.loanDueAt ? new Date(game.loanDueAt).toLocaleDateString() : "No due date"}</p></div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button disabled={pending} onClick={checkIn}>{pending ? "Returning…" : "Mark returned"}</Button>
-      </div> : <div className="space-y-4">
-        <div className="space-y-2"><Label htmlFor={`borrower-type-${game.id}`}>Borrower</Label><select id={`borrower-type-${game.id}`} className="h-10 w-full rounded-md border bg-background px-3" value={borrowerUserId} onChange={(event) => setBorrowerUserId(event.target.value)}><option value="external">Someone outside this household</option>{members.map((member) => <option key={member.userId} value={member.userId}>{member.displayName}</option>)}</select></div>
-        {borrowerUserId === "external" && <div className="space-y-2"><Label htmlFor={`borrower-name-${game.id}`}>Borrower name</Label><Input id={`borrower-name-${game.id}`} value={borrowerName} onChange={(event) => setBorrowerName(event.target.value)} maxLength={120} /></div>}
-        <div className="space-y-2"><Label htmlFor={`due-${game.id}`}>Return date (optional)</Label><Input id={`due-${game.id}`} type="date" min={new Date().toISOString().slice(0, 10)} value={dueAt} onChange={(event) => setDueAt(event.target.value)} /></div>
-        <div className="space-y-2"><Label htmlFor={`loan-notes-${game.id}`}>Notes</Label><Textarea id={`loan-notes-${game.id}`} value={notes} onChange={(event) => setNotes(event.target.value)} maxLength={1000} /></div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button disabled={pending || (borrowerUserId === "external" && !borrowerName.trim())} onClick={checkout}>{pending ? "Checking out…" : "Check out game"}</Button>
-      </div>}
+    <DialogTrigger asChild><Button variant="outline">{game.activeLoanId ? "Lent out" : "Lend"}</Button></DialogTrigger>
+    <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-md">
+      <DialogHeader><DialogTitle>{game.activeLoanId ? `Is ${game.name} back?` : `Lend ${game.name}`}</DialogTitle><DialogDescription>{game.activeLoanId ? "The loan stays in the lending history." : "Keep track of who has it."}</DialogDescription></DialogHeader>
+      {game.activeLoanId ? <div className="space-y-5">
+        <div className="flex items-center gap-4"><GameBox game={game} className="w-20 shrink-0" /><div><p className="text-sm text-muted-foreground">With</p><p className="font-headline text-xl font-bold">{game.loanedTo ?? "Someone"}</p><p className="text-sm text-muted-foreground">{game.loanDueAt ? <>Due back <PlayDate iso={game.loanDueAt} /></> : "No return date"}</p></div></div>
+        <FormError>{error}</FormError>
+        <Button disabled={pending} onClick={giveBack}>{pending ? "Saving…" : "It's back"}</Button>
+      </div> : <form onSubmit={lend} noValidate className="space-y-4">
+        <Field id="loan-to" label="Who's borrowing it?"><select id="loan-to" className={selectClass} value={borrowerUserId} onChange={(event) => { setError(""); setBorrowerUserId(event.target.value); }}><option value="external">Someone else</option>{members.map((member) => <option key={member.userId} value={member.userId}>{member.displayName}</option>)}</select></Field>
+        {borrowerUserId === "external" && <Field id="loan-name" label="Their name"><Input id="loan-name" className="h-11" maxLength={120} value={borrowerName} onChange={(event) => { setError(""); setBorrowerName(event.target.value); }} /></Field>}
+        <Field id="loan-due" label="Due back" hint="Leave blank if there's no rush."><Input id="loan-due" type="date" className="h-11" min={new Date().toISOString().slice(0, 10)} value={dueAt} onChange={(event) => setDueAt(event.target.value)} /></Field>
+        <Field id="loan-notes" label="Notes"><Textarea id="loan-notes" rows={2} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} /></Field>
+        <FormError>{error}</FormError>
+        <Button type="submit" disabled={pending}>{pending ? "Saving…" : "Lend it"}</Button>
+      </form>}
     </DialogContent>
   </Dialog>;
 }

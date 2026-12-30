@@ -4,64 +4,58 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Field, FormError, selectClass } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { errorText } from "@/lib/utils";
 import { updateGame, type Game } from "@/services/game-service";
+
+const list = (value: string) => value.split(",").map((entry) => entry.trim()).filter(Boolean);
 
 export function GameMetadataDialog({ game, games }: { game: Game; games: Game[] }) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState("");
-  const [description, setDescription] = useState(game.description);
-  const [categories, setCategories] = useState(game.categories.join(", "));
-  const [tags, setTags] = useState(game.tags.join(", "));
-  const [imageUrl, setImageUrl] = useState(game.imageUrl);
-  const [collectionStatus, setCollectionStatus] = useState(game.collectionStatus);
-  const [availability, setAvailability] = useState(game.availability);
-  const [kind, setKind] = useState(game.kind);
-  const [parentGameId, setParentGameId] = useState(game.parentGameId ?? "");
-  const [ownershipScope, setOwnershipScope] = useState(game.ownershipScope);
-
-  const save = () => startTransition(async () => {
-    setError("");
-    try {
-      await updateGame(game.id, {
-        description,
-        categories: categories.split(",").map((value) => value.trim()).filter(Boolean),
-        tags: tags.split(",").map((value) => value.trim()).filter(Boolean),
-        imageUrl,
-        collectionStatus,
-        availability,
-        kind,
-        parentGameId: kind === "expansion" && parentGameId ? parentGameId : null,
-        ownershipScope,
-      });
-      setOpen(false);
-      router.refresh();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Metadata could not be saved."); }
+  const start = () => ({
+    description: game.description, categories: game.categories.join(", "), tags: game.tags.join(", "), imageUrl: game.imageUrl,
+    collectionStatus: game.collectionStatus, availability: game.availability, kind: game.kind, parentGameId: game.parentGameId ?? "", ownershipScope: game.ownershipScope,
   });
+  const [open, setOpen] = useState(false);
+  const [fields, setFields] = useState(start);
+  const [error, setError] = useState("");
+  const [pending, startTransition] = useTransition();
+  const set = (change: Partial<typeof fields>) => { setError(""); setFields((current) => ({ ...current, ...change })); };
 
-  return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button variant="outline">Library info</Button></DialogTrigger>
-    <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-      <DialogHeader><DialogTitle>Library information</DialogTitle><DialogDescription>Organize ownership, availability, expansions, categories, and artwork.</DialogDescription></DialogHeader>
-      <div className="space-y-4">
-        <div className="space-y-2"><Label htmlFor={`description-${game.id}`}>Description</Label><Textarea id={`description-${game.id}`} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={4000} /></div>
-        <div className="space-y-2"><Label htmlFor={`categories-${game.id}`}>Categories (comma separated)</Label><Input id={`categories-${game.id}`} value={categories} onChange={(event) => setCategories(event.target.value)} /></div>
-        <div className="space-y-2"><Label htmlFor={`tags-${game.id}`}>Tags (comma separated)</Label><Input id={`tags-${game.id}`} value={tags} onChange={(event) => setTags(event.target.value)} /></div>
-        <div className="space-y-2"><Label htmlFor={`image-${game.id}`}>Image URL</Label><Input id={`image-${game.id}`} type="url" value={imageUrl} onChange={(event) => setImageUrl(event.target.value)} /></div>
+  const save = (event: React.FormEvent) => {
+    event.preventDefault();
+    startTransition(async () => {
+      try {
+        await updateGame(game.id, { ...fields, categories: list(fields.categories), tags: list(fields.tags), parentGameId: fields.kind === "expansion" && fields.parentGameId ? fields.parentGameId : null });
+        setOpen(false);
+        router.refresh();
+      } catch (caught) { setError(errorText(caught, "The details weren't saved. Check the picture link starts with https, then try again.")); }
+    });
+  };
+
+  return <Dialog open={open} onOpenChange={(next) => { if (next) { setFields(start()); setError(""); } setOpen(next); }}>
+    <DialogTrigger asChild><Button variant="outline">More details</Button></DialogTrigger>
+    <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-xl">
+      <DialogHeader><DialogTitle>{game.name}</DialogTitle><DialogDescription>Where it lives, whose it is and what goes with it.</DialogDescription></DialogHeader>
+      <form onSubmit={save} noValidate className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2"><Label htmlFor={`ownership-${game.id}`}>Library section</Label>{game.canChangeOwnership ? <select id={`ownership-${game.id}`} className="h-10 w-full rounded-md border bg-background px-3" value={ownershipScope} onChange={(event) => setOwnershipScope(event.target.value as Game["ownershipScope"])}><option value="household">Household game</option><option value="personal">Personal game</option></select> : <p className="rounded-md bg-muted p-3 text-sm">{game.ownershipScope === "personal" ? `Personal game owned by ${game.ownerDisplayName ?? "another member"}` : "Household game"}</p>}<p className="text-xs text-muted-foreground">Personal games can only be logged when their owner&apos;s linked player is included.</p></div>
-          <div className="space-y-2"><Label htmlFor={`collection-${game.id}`}>Collection</Label><select id={`collection-${game.id}`} className="h-10 w-full rounded-md border bg-background px-3" value={collectionStatus} onChange={(event) => setCollectionStatus(event.target.value as Game["collectionStatus"])}><option value="owned">Owned</option><option value="wishlist">Wishlist</option><option value="borrowed">Borrowed</option></select></div>
-          <div className="space-y-2"><Label htmlFor={`availability-${game.id}`}>Availability</Label><select id={`availability-${game.id}`} disabled={Boolean(game.activeLoanId)} className="h-10 w-full rounded-md border bg-background px-3 disabled:opacity-60" value={availability} onChange={(event) => setAvailability(event.target.value as Game["availability"])}>{game.activeLoanId && <option value="loaned">Loaned out</option>}<option value="available">Available</option><option value="unavailable">Unavailable</option></select>{game.activeLoanId && <p className="text-xs text-muted-foreground">Use Loan details to return this game.</p>}</div>
-          <div className="space-y-2"><Label htmlFor={`kind-${game.id}`}>Type</Label><select id={`kind-${game.id}`} className="h-10 w-full rounded-md border bg-background px-3" value={kind} onChange={(event) => setKind(event.target.value as Game["kind"])}><option value="base">Base game</option><option value="expansion">Expansion</option></select></div>
-          {kind === "expansion" && <div className="space-y-2"><Label htmlFor={`parent-${game.id}`}>Parent game</Label><select id={`parent-${game.id}`} className="h-10 w-full rounded-md border bg-background px-3" value={parentGameId} onChange={(event) => setParentGameId(event.target.value)}><option value="">No parent selected</option>{games.filter((candidate) => candidate.id !== game.id && candidate.kind === "base").map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}</select></div>}
+          <Field id="details-collection" label="On your shelf as"><select id="details-collection" className={selectClass} value={fields.collectionStatus} onChange={(event) => set({ collectionStatus: event.target.value as Game["collectionStatus"] })}><option value="owned">Owned</option><option value="wishlist">Wishlist</option><option value="borrowed">Borrowed from someone</option></select></Field>
+          <Field id="details-availability" label="Ready to play" hint={game.activeLoanId ? "It's lent out. Mark it returned to change this." : undefined}><select id="details-availability" disabled={Boolean(game.activeLoanId)} className={selectClass} value={fields.availability} onChange={(event) => set({ availability: event.target.value as Game["availability"] })}>{game.activeLoanId && <option value="loaned">Lent out</option>}<option value="available">Yes</option><option value="unavailable">Not right now</option></select></Field>
+          <Field id="details-owner" label="Belongs to" hint={fields.ownershipScope === "personal" ? "The owner has to be one of the players when it's logged." : undefined}>{game.canChangeOwnership ? <select id="details-owner" className={selectClass} value={fields.ownershipScope} onChange={(event) => set({ ownershipScope: event.target.value as Game["ownershipScope"] })}><option value="household">The household</option><option value="personal">One person</option></select> : <Input id="details-owner" readOnly className="h-11 bg-muted" value={game.ownershipScope === "personal" ? game.ownerDisplayName ?? "Another member" : "The household"} />}</Field>
+          <Field id="details-kind" label="Type"><select id="details-kind" className={selectClass} value={fields.kind} onChange={(event) => set({ kind: event.target.value as Game["kind"] })}><option value="base">Full game</option><option value="expansion">Expansion</option></select></Field>
+          {fields.kind === "expansion" && <Field id="details-parent" label="Expands" className="sm:col-span-2"><select id="details-parent" className={selectClass} value={fields.parentGameId} onChange={(event) => set({ parentGameId: event.target.value })}><option value="">Not set</option>{games.filter((candidate) => candidate.id !== game.id && candidate.kind === "base").map((candidate) => <option key={candidate.id} value={candidate.id}>{candidate.name}</option>)}</select></Field>}
         </div>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button disabled={pending} onClick={save}>{pending ? "Saving…" : "Save library information"}</Button>
-      </div>
+        <Field id="details-description" label="Description"><Textarea id="details-description" rows={4} maxLength={4000} value={fields.description} onChange={(event) => set({ description: event.target.value })} /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field id="details-categories" label="Categories" hint="Separate with commas."><Input id="details-categories" className="h-11" placeholder="Strategy, Family" value={fields.categories} onChange={(event) => set({ categories: event.target.value })} /></Field>
+          <Field id="details-tags" label="Tags" hint="Separate with commas."><Input id="details-tags" className="h-11" placeholder="Quick, Travel" value={fields.tags} onChange={(event) => set({ tags: event.target.value })} /></Field>
+        </div>
+        <Field id="details-image" label="Link to a picture of the box" hint="Leave blank to use the drawn box."><Input id="details-image" type="url" className="h-11" value={fields.imageUrl} onChange={(event) => set({ imageUrl: event.target.value })} /></Field>
+        <FormError>{error}</FormError>
+        <div className="border-t pt-4"><Button type="submit" disabled={pending}>{pending ? "Saving…" : "Save details"}</Button></div>
+      </form>
     </DialogContent>
   </Dialog>;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { boxColors } from "@/lib/box-color";
 import { playsByMonth, rankedPlayers, resultHeadline, standings } from "@/lib/calculations/plays";
-import { toPlaySession, winnerKeys, type DraftPlayer, type PlayDraft } from "@/lib/play-draft";
+import { draftFromSession, toPlaySession, toPlayUpdate, winnerKeys, type DraftPlayer, type PlayDraft } from "@/lib/play-draft";
 import { suggestGames } from "@/lib/calculations/suggestions";
 import { matchStandings } from "@/lib/calculations/tournaments";
 import { playSessionInputSchema } from "@/schemas/domain";
@@ -39,6 +39,40 @@ describe("play drafts", () => {
     const lost = toPlaySession(draft({ cooperative: true, outcome: "loss" }));
     expect(lost.players.some((entry) => entry.isWinner)).toBe(false);
     expect(playSessionInputSchema.safeParse(lost).success).toBe(true);
+  });
+});
+
+describe("correcting a saved play", () => {
+  const saved = session({
+    notes: "Close one",
+    players: [{ playerId: "a", name: "Ada", score: 10, isWinner: false, team: "Red" }, { playerId: "b", name: "Bo", score: 7, isWinner: true }],
+    rounds: [{ label: "One", cooperativeOutcome: null, results: [{ playerIndex: 0, score: 4, isWinner: false }, { playerIndex: 1, score: 2, isWinner: true }] }],
+  } as Partial<PlaySession>);
+
+  it("changes nothing that wasn't edited", () => {
+    const update = toPlayUpdate(draftFromSession(saved), saved, "Checking");
+    expect(update.players).toEqual(saved.players);
+    expect(update.rounds).toEqual(saved.rounds);
+    expect(update.notes).toBe("Close one");
+    expect(update).not.toHaveProperty("playedAt");
+    expect(update).not.toHaveProperty("tournamentId");
+    expect(update).not.toHaveProperty("clientRequestId");
+  });
+  it("clears notes and unlinks a tournament only when asked", () => {
+    const linked = session({ ...saved, tournamentId: "cup" });
+    const update = toPlayUpdate({ ...draftFromSession(linked), notes: "", tournamentId: "" }, linked, "Not part of the cup");
+    expect(update.notes).toBe("");
+    expect(update.tournamentId).toBeNull();
+  });
+  it("lets the winner follow a corrected score unless the winner was chosen by hand", () => {
+    const plain = session({ players: [{ playerId: "a", name: "Ada", score: 3, isWinner: false }, { playerId: "b", name: "Bo", score: 9, isWinner: true }] });
+    const opened = draftFromSession(plain);
+    const fixed = { ...opened, players: opened.players.map((entry) => entry.key === "a" ? { ...entry, score: "12" } : entry) };
+    expect([...winnerKeys(fixed)]).toEqual(["a"]);
+    expect([...winnerKeys(draftFromSession({ ...plain, players: plain.players.map((entry) => ({ ...entry, isWinner: !entry.isWinner })) }))]).toEqual(["a"]);
+    expect(draftFromSession(saved)).toMatchObject({ lowestWins: true, winnersChosen: false });
+    const byHand = session({ players: [3, 9, 5].map((score, index) => ({ playerId: String(index), name: String(index), score, isWinner: index === 2 })) });
+    expect(draftFromSession(byHand).winnersChosen).toBe(true);
   });
 });
 

@@ -4,10 +4,10 @@ import { ArrowLeft, Crown } from "lucide-react";
 import { GameBox } from "@/components/games/game-box";
 import { Meeple } from "@/components/meeple";
 import { PlayRow } from "@/components/play/play-row";
-import { CompleteTournamentDialog } from "@/components/tournaments/complete-tournament-dialog";
-import { EditTournamentDialog } from "@/components/tournaments/edit-tournament-dialog";
+import { FinishTournamentButton } from "@/components/tournaments/finish-tournament-button";
 import { MatchBoard } from "@/components/tournaments/match-board";
 import { SaveTemplateButton } from "@/components/tournaments/save-template-button";
+import { TournamentDialog } from "@/components/tournaments/tournament-dialog";
 import { FORMAT_LABEL, championNames } from "@/components/tournaments/tournament-list";
 import { Button } from "@/components/ui/button";
 import { winRate } from "@/lib/calculations/plays";
@@ -45,7 +45,7 @@ export default async function TournamentDetailsPage({ params }: { params: Promis
       <Link href="/tournaments" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="h-4 w-4" />Tournaments</Link>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-5">
         <div><h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">{tournament.name}</h1><p className="mt-2 text-lg text-muted-foreground">{FORMAT_LABEL[tournament.format]}, {tournament.playerIds.length} players</p></div>
-        {active && <div className="flex flex-wrap items-start gap-2">{!hasMatches && <Button asChild><Link href="/log-play">Log a play</Link></Button>}<EditTournamentDialog tournament={tournament} allGames={games} allPlayers={allPlayers} /><SaveTemplateButton tournamentId={tournament.id} />{canManage && <CompleteTournamentDialog tournamentId={tournament.id} />}</div>}
+        {active && <div className="flex flex-wrap items-start gap-2">{!hasMatches && <Button asChild><Link href="/log-play">Log a play</Link></Button>}<TournamentDialog tournament={tournament} games={games} players={allPlayers} canRemove={canManage} /><SaveTemplateButton tournamentId={tournament.id} />{canManage && <FinishTournamentButton tournamentId={tournament.id} />}</div>}
       </div>
       <ul className="mt-5 flex flex-wrap gap-3">{tournament.gameIds.map((gameId) => { const game = gamesById.get(gameId); return <li key={gameId} className="w-16">{game ? <Link href={`/games/${gameId}`} aria-label={game.name}><GameBox game={game} /></Link> : <GameBox game={{ name: "Removed game", boxColor: "gray" }} />}</li>; })}</ul>
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/utils";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { GoogleAuthProvider, linkWithRedirect, sendPasswordResetEmail, unlink } from "firebase/auth";
@@ -19,7 +20,7 @@ export function AccountManager({ account }: { account: AccountData }) {
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [resetSent, setResetSent] = useState(false);
-  const run = (operation: () => Promise<unknown>) => startTransition(async () => { setError(""); try { await operation(); router.refresh(); } catch (caught) { setError(caught instanceof Error ? caught.message : "The account update failed."); } });
+  const run = (operation: () => Promise<unknown>) => startTransition(async () => { setError(""); try { await operation(); router.refresh(); } catch (caught) { setError(errorText(caught, "The account update failed.")); } });
   const currentFirebaseUser = () => {
     const user = getClientAuth().currentUser;
     if (!user) throw new Error("Refresh your sign-in before changing connected providers.");

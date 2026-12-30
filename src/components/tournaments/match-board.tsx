@@ -8,7 +8,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { matchesByRound } from "@/lib/calculations/tournaments";
-import { cn } from "@/lib/utils";
+import { cn, errorText } from "@/lib/utils";
 import { reportTournamentMatchAction, resetTournamentMatchAction, type TournamentMatch } from "@/services/tournament-service";
 
 interface MatchBoardProps { tournamentId: string; matches: TournamentMatch[]; playerNames: Record<string, string>; active: boolean; canManage: boolean; knockout: boolean }
@@ -24,7 +24,7 @@ export function MatchBoard({ tournamentId, matches, playerNames, active, canMana
   const run = (matchId: string, operation: () => Promise<unknown>) => startTransition(async () => {
     setError(null);
     try { await operation(); setScores((current) => ({ ...current, [matchId]: {} })); router.refresh(); }
-    catch (caught) { setError({ matchId, text: caught instanceof Error ? caught.message : "The result wasn't saved. Try again." }); }
+    catch (caught) { setError({ matchId, text: errorText(caught, "The result wasn't saved. Try again.") }); }
   });
   const submit = (match: TournamentMatch) => {
     const typed = scores[match.id] ?? {};

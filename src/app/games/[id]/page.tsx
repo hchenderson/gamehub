@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Star } from "lucide-react";
-import { EditGameDialog } from "@/components/games/edit-game-dialog";
 import { GameBox, range } from "@/components/games/game-box";
+import { GameDialog } from "@/components/games/game-dialog";
 import { GameMetadataDialog } from "@/components/games/game-metadata-dialog";
 import { LendingDialog } from "@/components/games/lending-dialog";
-import { EditSessionDialog } from "@/components/log-play/edit-session-dialog";
 import { Meeple } from "@/components/meeple";
 import { PlayDate } from "@/components/play-date";
+import { EditPlayLink } from "@/components/play/edit-play-link";
 import { ScoreSheet } from "@/components/play/score-sheet";
 import { Button } from "@/components/ui/button";
 import { resultHeadline, standings } from "@/lib/calculations/plays";
@@ -48,7 +48,7 @@ export default async function GameDetailsPage({ params }: { params: Promise<{ id
             {game.ownershipScope === "personal" && !game.playRestriction && <p className="mt-5 max-w-prose rounded-md bg-muted px-4 py-3">{game.ownerDisplayName ?? "The owner"} has to be one of the players when this is logged.</p>}
             <div className="mt-6 flex flex-wrap gap-2">
               {game.isPlayable && <Button asChild><Link href={`/log-play?game=${game.id}`}>Log a play</Link></Button>}
-              {game.canEdit && <><EditGameDialog game={game} /><GameMetadataDialog game={game} games={games} /></>}
+              {game.canEdit && <><GameDialog game={game} /><GameMetadataDialog game={game} games={games} /></>}
               <LendingDialog game={game} />
             </div>
           </div>
@@ -61,7 +61,7 @@ export default async function GameDetailsPage({ params }: { params: Promise<{ id
           {sessions.length ? <ul className="mt-4 space-y-4">{sessions.map((session) => <li key={session.id} className="rounded-xl bg-card p-5">
             <div className="flex items-start justify-between gap-3">
               <div><p className="text-sm text-muted-foreground"><PlayDate iso={session.playedAt} />, {session.playTime} min{session.rounds.length > 0 ? `, ${session.rounds.length} rounds` : ""}</p><h3 className="text-lg font-bold">{resultHeadline(session, game.name)}</h3></div>
-              {session.canEdit && <EditSessionDialog session={session} />}
+              {session.canEdit && <EditPlayLink id={session.id} label={resultHeadline(session, game.name)} />}
             </div>
             <ScoreSheet session={session} className="mt-2" />
             {session.notes && <p className="mt-3 border-t pt-3 text-muted-foreground">{session.notes}</p>}

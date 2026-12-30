@@ -12,7 +12,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/panel";
-import { cn } from "@/lib/utils";
+import { cn, errorText } from "@/lib/utils";
 import type { Game } from "@/services/game-service";
 import type { HouseholdMember } from "@/services/household-service";
 import { createGameNightAction, nominateGameAction, rsvpGameNightAction, setGameNightStatusAction, toggleGameNightVoteAction, updateGameNightAction, type GameNight } from "@/services/game-night-service";
@@ -94,7 +94,7 @@ export function GameNightHub({ gameNights, ...shared }: Props) {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState("");
   const [planning, setPlanning] = useState(false);
-  const run: Run = (operation, onDone) => { setError(""); startTransition(async () => { try { await operation(); onDone?.(); router.refresh(); } catch (caught) { setError(caught instanceof Error ? caught.message : "That didn't save. Try again."); } }); };
+  const run: Run = (operation, onDone) => { setError(""); startTransition(async () => { try { await operation(); onDone?.(); router.refresh(); } catch (caught) { setError(errorText(caught, "That didn't save. Try again.")); } }); };
   const planned = gameNights.filter((night) => night.status === "planned").sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const past = gameNights.filter((night) => night.status !== "planned");
   const failure = error && <p role="alert" className="rounded-md bg-destructive/10 px-4 py-3 font-medium text-destructive">{error}</p>;

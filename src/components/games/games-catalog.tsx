@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search, SlidersHorizontal, Star } from "lucide-react";
 import type { Game } from "@/services/game-service";
-import { AddGameDialog } from "@/components/games/add-game-dialog";
+import { GameDialog } from "@/components/games/game-dialog";
 import { GameBox } from "@/components/games/game-box";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -71,7 +71,7 @@ export function GamesCatalog({ games: allGames }: { games: Game[] }) {
       : filters.sort === "shortest" ? a.maxTime - b.maxTime : 0) || a.name.localeCompare(b.name));
   }, [allGames, filters]);
 
-  if (!allGames.length) return <div className="rounded-xl bg-card p-8 md:p-12"><h2 className="text-2xl font-bold">Your shelf is empty</h2><p className="mb-5 mt-2 text-muted-foreground">Add the games you own to start logging plays.</p><AddGameDialog /></div>;
+  if (!allGames.length) return <div className="rounded-xl bg-card p-8 md:p-12"><h2 className="text-2xl font-bold">Your shelf is empty</h2><p className="mb-5 mt-2 text-muted-foreground">Add the games you own to start logging plays.</p><GameDialog /></div>;
 
   const personal = games.filter((game) => game.ownershipScope === "personal");
   const household = games.filter((game) => game.ownershipScope !== "personal");

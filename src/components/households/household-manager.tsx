@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/utils";
 import { useState, useTransition } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -57,7 +58,7 @@ export function HouseholdManager({ households, active }: HouseholdManagerProps) 
         await operation();
         router.refresh();
       } catch (caught) {
-        setError(caught instanceof Error ? caught.message : "The request could not be completed.");
+        setError(errorText(caught, "The request could not be completed."));
       }
     });
   };

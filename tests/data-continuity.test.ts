@@ -14,6 +14,7 @@ vi.mock("@/server/auth", () => ({
 
 import { getAdminDb } from "@/lib/firebase/admin";
 import { updateGame } from "@/services/game-service";
+import { checkoutGameAction } from "@/services/game-loan-service";
 import { mergePlayersAction } from "@/services/player-service";
 import { addPlaySession as savePlay, deletePlaySession, updatePlaySession, type AddPlaySessionData } from "@/services/play-session-service";
 
@@ -150,5 +151,24 @@ describe("editing older games", () => {
     await household().collection("games").doc("old").set({ name: "Old", gameMechanic: "Cards", minPlayers: 2, maxPlayers: 4, minTime: 10, maxTime: 20, isFavorite: false, archivedAt: null });
     await updateGame("old", { isFavorite: true });
     expect((await household().collection("games").doc("old").get()).get("isFavorite")).toBe(true);
+  });
+});
+
+describe("lending older games", () => {
+  it("allows a game saved before availability was tracked", async () => {
+    await checkoutGameAction("game-1", { borrowerName: "Neighbor", borrowerUserId: null, dueAt: null, notes: "" });
+    expect((await household().collection("games").doc("game-1").get()).get("activeLoanId")).toBeTruthy();
+  });
+});
+
+describe("correcting a play whose tournament was removed", () => {
+  it("keeps the play linked and saves the correction", async () => {
+    const players = [{ playerId: "guest_1", name: "Guest", score: 7, isWinner: true }];
+    const id = await addPlaySession({ gameId: "game-1", playTime: 45, players });
+    await household().collection("tournaments").doc("cup").set({ status: "Active", gameIds: ["game-1"], playerIds: ["guest_1"], archivedAt: new Date() });
+    await household().collection("playSessions").doc(id).update({ tournamentId: "cup" });
+    await updatePlaySession(id, { playTime: 50, revisionReason: "Ran longer" });
+    const saved = await household().collection("playSessions").doc(id).get();
+    expect([saved.get("tournamentId"), saved.get("playTime")]).toEqual(["cup", 50]);
   });
 });

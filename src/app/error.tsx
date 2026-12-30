@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { GameBox } from "@/components/games/game-box";
 import { Button } from "@/components/ui/button";
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
@@ -8,13 +9,5 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     console.error("GameHub page error", { message: error.message, digest: error.digest });
   }, [error]);
 
-  return (
-    <main className="flex min-h-[60vh] items-center justify-center p-6 text-center">
-      <div className="space-y-4">
-        <h2 className="text-2xl font-bold">Something went wrong</h2>
-        <p className="text-muted-foreground">The error was recorded. You can safely try this page again.</p>
-        <Button onClick={reset}>Try again</Button>
-      </div>
-    </main>
-  );
+  return <main className="mx-auto flex min-h-[70vh] max-w-2xl flex-col justify-center gap-8 p-6 sm:flex-row sm:items-center"><GameBox game={{ name: "Bad roll", boxColor: "Red" }} className="w-36 shrink-0 rotate-3" /><div><h1 className="text-4xl font-extrabold tracking-[-0.03em]">This page didn&apos;t load</h1><p className="mt-3 text-lg text-muted-foreground">Nothing you saved is lost. Try again, and if it keeps happening, send feedback from the menu.</p><Button className="mt-5" onClick={reset}>Try again</Button></div></main>;
 }

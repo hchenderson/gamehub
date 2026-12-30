@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import {
   GoogleAuthProvider,
@@ -48,7 +49,7 @@ export function LoginForm() {
         if (active && credential) await finishSession(await credential.user.getIdToken(true));
       })
       .catch((caught: unknown) => {
-        if (active) setError(caught instanceof Error ? caught.message : "Unable to finish Google sign-in.");
+        if (active) setError(errorText(caught, "Unable to finish Google sign-in."));
       });
     return () => { active = false; };
   }, []);
@@ -68,7 +69,7 @@ export function LoginForm() {
       }
       await finishSession(await credential.user.getIdToken(true));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to sign in.");
+      setError(errorText(caught, "Unable to sign in."));
     } finally {
       setPending(false);
     }
@@ -80,7 +81,7 @@ export function LoginForm() {
     try {
       await signInWithRedirect(getClientAuth(), new GoogleAuthProvider());
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Unable to sign in with Google.");
+      setError(errorText(caught, "Unable to sign in with Google."));
       setPending(false);
     }
   };

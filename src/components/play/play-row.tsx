@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { EditSessionDialog } from "@/components/log-play/edit-session-dialog";
 import { GameBox } from "@/components/games/game-box";
+import { EditPlayLink } from "@/components/play/edit-play-link";
 import { PlayDate } from "@/components/play-date";
 import { resultHeadline } from "@/lib/calculations/plays";
 import type { PlaySession } from "@/services/play-session-service";
@@ -21,7 +21,7 @@ export function PlayRow({ session, game, href, canEdit = false, showHousehold = 
         <p className="font-medium leading-snug">{href ? <Link href={href} className="hover:underline">{headline}</Link> : headline}</p>
         <p className="truncate text-sm text-muted-foreground"><PlayDate iso={session.playedAt} />{showHousehold && session.householdName ? ` at ${session.householdName}` : ""} with {session.players.map((player) => player.name).join(", ")}</p>
       </div>
-      {canEdit && session.canEdit !== false && <EditSessionDialog session={session} />}
+      {canEdit && session.canEdit !== false && <EditPlayLink id={session.id} label={headline} />}
     </li>
   );
 }
