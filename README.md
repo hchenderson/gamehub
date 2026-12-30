@@ -56,6 +56,8 @@ households/{householdId}
   tournaments/{tournamentId}
   tournamentTemplates/{templateId}
   gameNights/{gameNightId}
+  scoreTemplates/{templateId}
+  liveScores/{liveGameId}
   activity/{activityId}
 
 householdInvites/{inviteCode}

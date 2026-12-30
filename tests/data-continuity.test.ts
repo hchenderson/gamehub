@@ -16,6 +16,10 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import { importGamesAction, updateGame } from "@/services/game-service";
 import { checkoutGameAction } from "@/services/game-loan-service";
 import { mergePlayersAction } from "@/services/player-service";
+import { toPlaySession } from "@/lib/play-draft";
+import { seatPlayers, STARTERS, toPlayDraft } from "@/lib/score-pad";
+import type { LiveScore } from "@/schemas/score-pad";
+import { archiveScoreTemplateAction, closeLiveGameAction, getLiveGame, getLiveGames, getScoreTemplates, saveLiveGameAction, saveScoreTemplateAction, startLiveGameAction } from "@/services/score-pad-service";
 import { getStatisticsData } from "@/services/statistics-service";
 import { addPlaySession as savePlay, deletePlaySession, updatePlaySession, type AddPlaySessionData } from "@/services/play-session-service";
 
@@ -217,5 +221,53 @@ describe("uploading a list of games", () => {
     expect(await importGamesAction([game("Moss")], "personal")).toEqual({ added: 1, skipped: 0 });
     await expect(importGamesAction([game("Fine"), { ...game("Bad"), maxPlayers: 1 }], "household")).rejects.toThrow();
     expect((await household().collection("games").get()).size).toBe(4);
+  });
+});
+
+describe("keeping score during a game", () => {
+  const live = (score: number | null, change: Partial<LiveScore> = {}): LiveScore => {
+    const settings = STARTERS[0]!.settings;
+    const players = [{ key: "owner-uid", playerId: "owner-uid", name: "Owner" }, { key: "new-person", name: "Newcomer" }];
+    return { gameId: "game-1", settings, players, seats: seatPlayers("players", players), rounds: [{ id: "r1", multiplier: 1, cells: score === null ? {} : { points: { "owner-uid": score } } }], end: {}, startedAt: new Date().toISOString(), playedMinutes: 0, resumedAt: null, ...change };
+  };
+
+  it("starts once, saves, and hands back newer scores instead of overwriting them", async () => {
+    const id = crypto.randomUUID();
+    await startLiveGameAction(id, live(null));
+    await startLiveGameAction(id, live(99));
+    const opened = (await getLiveGame(id))!;
+    expect(opened.game.rounds[0]!.cells).toEqual({});
+    const [mine, theirs] = [crypto.randomUUID(), crypto.randomUUID()];
+    expect(await saveLiveGameAction(id, [opened.saveId], theirs, live(5))).toEqual({ saveId: theirs });
+    expect(await saveLiveGameAction(id, [opened.saveId], mine, live(6))).toMatchObject({ newer: { saveId: theirs, game: live(5, { startedAt: expect.any(String) as unknown as string }) } });
+    // A save whose reply was lost is recognized by the phone that sent it.
+    expect(await saveLiveGameAction(id, [opened.saveId, theirs], mine, live(6))).toEqual({ saveId: mine });
+    expect((await getLiveGames()).map((game) => game.id)).toEqual([id]);
+  });
+
+  it("logs a finished game once and takes it off the list, keeping the pad", async () => {
+    const id = crypto.randomUUID();
+    await startLiveGameAction(id, live(7));
+    const play = toPlaySession(toPlayDraft((await getLiveGame(id))!.game, id, 45));
+    expect(await savePlay(play)).toBe(await savePlay(play));
+    await closeLiveGameAction(id, "finished");
+    const plays = await household().collection("playSessions").get();
+    expect(plays.docs.map((document) => document.get("players").map((player: { name: string; score: number; isWinner: boolean }) => [player.name, player.score, player.isWinner]))).toEqual([[["Owner", 7, true], ["Newcomer", 0, false]]]);
+    expect([await getLiveGame(id), await getLiveGames()]).toEqual([null, []]);
+    expect(await saveLiveGameAction(id, [], crypto.randomUUID(), live(8))).toEqual({ closed: true });
+    const kept = await household().collection("liveScores").doc(id).get();
+    expect([kept.get("status"), kept.get("game").rounds[0].cells.points["owner-uid"]]).toEqual(["finished", 7]);
+  });
+
+  it("saves, changes and removes templates", async () => {
+    const settings = STARTERS[4]!.settings;
+    const id = await saveScoreTemplateAction(null, { name: "Azul rules", gameId: "game-1", settings });
+    expect(await getScoreTemplates()).toEqual([{ id, name: "Azul rules", gameId: "game-1", settings, canEdit: true }]);
+    await saveScoreTemplateAction(id, { name: "House rules", gameId: null, settings });
+    expect((await getScoreTemplates()).map((template) => [template.id, template.name, template.gameId])).toEqual([[id, "House rules", null]]);
+    await archiveScoreTemplateAction(id);
+    expect(await getScoreTemplates()).toEqual([]);
+    expect((await household().collection("scoreTemplates").doc(id).get()).get("name")).toBe("House rules");
+    await expect(saveScoreTemplateAction(null, { name: "Lost", gameId: "missing", settings })).rejects.toThrow(/isn't on the shelf/);
   });
 });

@@ -49,7 +49,7 @@ export default async function GameDetailsPage({ params }: { params: Promise<{ id
             {game.playRestriction && <p className="mt-5 max-w-prose rounded-md bg-destructive/10 px-4 py-3 font-medium text-destructive">{game.playRestriction}</p>}
             {game.ownershipScope === "personal" && !game.playRestriction && <p className="mt-5 max-w-prose rounded-md bg-muted px-4 py-3">{game.ownerDisplayName ?? "The owner"} has to be one of the players when this is logged.</p>}
             <div className="mt-6 flex flex-wrap gap-2">
-              {game.isPlayable && <Button asChild><Link href={`/log-play?game=${game.id}`}>Log a play</Link></Button>}
+              {game.isPlayable && <><Button asChild><Link href={`/log-play?game=${game.id}`}>Log a play</Link></Button><Button asChild variant="outline"><Link href={`/score/new?game=${game.id}`}>Keep score</Link></Button></>}
               {game.canEdit && <><GameDialog game={game} /><GameMetadataDialog game={game} games={games} /></>}
               <LendingDialog game={game} />
             </div>

@@ -2,6 +2,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { Timestamp, getFirestore } from "firebase-admin/firestore";
+import { STARTERS, seatPlayers } from "../src/lib/score-pad";
 
 const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID ?? "";
 if (!process.env.FIRESTORE_EMULATOR_HOST || !process.env.FIREBASE_AUTH_EMULATOR_HOST || !projectId.startsWith("demo-")) {
@@ -77,6 +78,15 @@ async function main() {
   ] });
   batch.set(home.collection("tournaments").doc("summer"), { ...tournament, name: "Summer League", gameIds: ["game-0"], status: "Completed", format: "leaderboard", matches: [], createdAt: at, completedAt: at, championPlayerIds: ["guest_ada"],
     finalStandings: tournament.playerNames.map((name, index) => ({ playerId: ids[index], name, plays: 6, wins: [1, 3, 2, 0][index], winRate: [17, 50, 33, 0][index] })).sort((a, b) => b.wins! - a.wins!) });
+  const doubles = STARTERS.find((starter) => starter.id === "multiplier")!.settings;
+  const saved = { createdBy: OWNER, createdAt: at, updatedBy: OWNER, updatedAt: at };
+  batch.set(home.collection("scoreTemplates").doc("cinder"), { ...saved, name: "Salt & Cinder, house rules", gameId: "game-10", settings: { ...doubles, target: 200, roundName: "Hand" }, archivedAt: null });
+  batch.set(home.collection("scoreTemplates").doc("kettle"), { ...saved, name: "Kettle dice sheet", gameId: "game-12", settings: STARTERS.find((starter) => starter.id === "dice")!.settings, archivedAt: null });
+  const table = PLAYERS.slice(0, 4).map(([id, name]) => ({ key: id, playerId: id, name }));
+  batch.set(home.collection("liveScores").doc("00000000-0000-4000-8000-000000000001"), { ...saved, status: "playing", gameId: "game-10", saveId: "00000000-0000-4000-8000-0000000000aa", game: {
+    gameId: "game-10", settings: { ...doubles, target: 200, roundName: "Hand" }, players: table, seats: seatPlayers("players", table), end: {}, startedAt: new Date(now - 2 * 86_400_000).toISOString(), playedMinutes: 34, resumedAt: null,
+    rounds: [[42, 18, 30, 25], [20, 55, 35, 10], [15, 40, 0, 60]].map((points, index) => ({ id: `r${index + 1}`, multiplier: 1, cells: { points: Object.fromEntries(points.map((value, seat) => [ids[seat]!, value])), out: { [ids[index]!]: true }, double: index === 1 ? { [ids[1]!]: true } : {}, left: { [ids[3]!]: index + 1 } } })),
+  } });
   await batch.commit();
   console.log("Demo household ready.");
 }

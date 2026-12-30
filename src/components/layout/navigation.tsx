@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, CalendarDays, Home, House, Lightbulb, Library, Menu, MessageSquare, Plus, Swords, UserRound, Users, type LucideIcon } from "lucide-react";
+import { Bell, CalendarDays, ClipboardPenLine, Home, House, Lightbulb, Library, Menu, MessageSquare, Plus, Swords, UserRound, Users, type LucideIcon } from "lucide-react";
 import { SignOutButton } from "@/components/auth/sign-out-button";
 import { HouseholdSwitcher } from "@/components/households/household-switcher";
 import { AppLogo } from "@/components/icons";
@@ -16,6 +16,7 @@ const main: NavigationLink[] = [
   { href: "/", label: "Home", icon: Home },
   { href: "/games", label: "Games", icon: Library },
   { href: "/players", label: "Players", icon: Users },
+  { href: "/score", label: "Keep score", icon: ClipboardPenLine },
   { href: "/game-nights", label: "Game nights", icon: CalendarDays },
   { href: "/tournaments", label: "Tournaments", icon: Swords },
   { href: "/suggestions", label: "What to play", icon: Lightbulb },

@@ -29,6 +29,8 @@ Game loans use a household-local ledger. Checkout and return update the loan and
 
 Play sessions support competitive or cooperative outcomes, per-player roles/factions, and optional round results. Updates require a reason and copy the complete previous session into `sessionRevisions` before mutation. The history is household-visible but server-write-only, so browser clients cannot erase or forge corrections.
 
+The score tracker keeps reusable pads in `scoreTemplates` and games under way in `liveScores`. Both are read and written only by the server, so the Firestore rules deny them to browsers by default and they need no extra indexes. Any household member can score a game under way; changes from two phones are merged box by box. Finishing a game creates an ordinary play session with the same request ID, so retrying cannot log it twice. Finished and discarded pads are kept.
+
 ## Invariants
 
 - Every product record lives below exactly one household.
