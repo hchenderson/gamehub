@@ -57,6 +57,25 @@ async function main() {
       notes: index === 0 ? "Decided on the last boat of the last round." : null, createdBy: OWNER, createdAt: playedAt, updatedAt: playedAt, archivedAt: null,
     });
   });
+  const members: Array<[string, string]> = [["demo-ada", "Ada"], ["demo-theo", "Theo"]];
+  members.forEach(([id, displayName]) => batch.set(home.collection("members").doc(id), { userId: id, playerId: id, displayName, email: `${displayName.toLowerCase()}@example.com`, role: "member", joinedAt: at }));
+  const friday = new Date(now + 86_400_000);
+  while (friday.getDay() !== 5) friday.setDate(friday.getDate() + 1);
+  friday.setHours(19, 0, 0, 0);
+  const night = { durationMinutes: 180, invitedUserIds: [OWNER, "demo-ada", "demo-theo"], createdBy: OWNER, createdAt: at, updatedAt: at, archivedAt: null };
+  batch.set(home.collection("gameNights").doc("night-1"), { ...night, title: "Friday game night", startsAt: Timestamp.fromDate(friday), status: "planned", notes: "Ada is bringing snacks.",
+    rsvps: [{ userId: OWNER, displayName: "Robin", status: "yes", guests: 0, comment: "" }, { userId: "demo-ada", displayName: "Ada", status: "yes", guests: 1, comment: "" }],
+    nominations: [0, 2, 8].map((index) => ({ gameId: `game-${index}`, gameName: GAMES[index]![0], nominatedBy: OWNER })), votes: { [OWNER]: ["game-2", "game-0"], "demo-ada": ["game-2"] } });
+  batch.set(home.collection("gameNights").doc("night-0"), { ...night, title: "Holiday games", startsAt: Timestamp.fromMillis(now - 12 * 86_400_000), status: "completed", notes: "", rsvps: [{ userId: OWNER, displayName: "Robin", status: "yes", guests: 2, comment: "" }], nominations: [], votes: {} });
+  const ids = PLAYERS.slice(0, 4).map(([id]) => id);
+  const tournament = { playerIds: ids, playerNames: PLAYERS.slice(0, 4).map(([, name]) => name), createdBy: OWNER, archivedAt: null, winPoints: 3, drawPoints: 1, lossPoints: 0 };
+  batch.set(home.collection("tournaments").doc("cup"), { ...tournament, name: "Winter Cup", gameIds: ["game-8", "game-5"], status: "Active", format: "single-elimination", createdAt: Timestamp.fromMillis(now - 5 * 86_400_000), matches: [
+    { id: "r1m1", round: 1, label: "Round 1 · Match 1", playerIds: [ids[0], ids[3]], sourceMatchIds: [], nextMatchId: "r2m1", status: "completed", scores: { [ids[0]!]: 42, [ids[3]!]: 51 }, winnerId: ids[3] },
+    { id: "r1m2", round: 1, label: "Round 1 · Match 2", playerIds: [ids[1], ids[2]], sourceMatchIds: [], nextMatchId: "r2m1", status: "pending", scores: {}, winnerId: null },
+    { id: "r2m1", round: 2, label: "Final", playerIds: [ids[3]], sourceMatchIds: ["r1m1", "r1m2"], status: "waiting", scores: {}, winnerId: null },
+  ] });
+  batch.set(home.collection("tournaments").doc("summer"), { ...tournament, name: "Summer League", gameIds: ["game-0"], status: "Completed", format: "leaderboard", matches: [], createdAt: at, completedAt: at, championPlayerIds: ["guest_ada"],
+    finalStandings: tournament.playerNames.map((name, index) => ({ playerId: ids[index], name, plays: 6, wins: [1, 3, 2, 0][index], winRate: [17, 50, 33, 0][index] })).sort((a, b) => b.wins! - a.wins!) });
   await batch.commit();
   console.log("Demo household ready.");
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { matchStandings } from "@/lib/calculations/tournaments";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
 import { tournamentInputSchema, tournamentMatchResultSchema, type TournamentInput } from "@/schemas/domain";
@@ -303,30 +304,6 @@ export async function resetTournamentMatchAction(tournamentId: string, matchId: 
   revalidatePath(`/tournaments/${tournamentId}`);
 }
 
-function matchStandings(tournament: FirebaseFirestore.DocumentSnapshot): TournamentStanding[] {
-  const ids = tournament.get("playerIds") as string[];
-  const names = tournament.get("playerNames") as string[];
-  const stats = new Map(ids.map((playerId, index) => [playerId, { playerId, name: names[index] ?? "Player", plays: 0, wins: 0, losses: 0, draws: 0, points: 0, scoreDifferential: 0, winRate: 0 }]));
-  const winPoints = Number(tournament.get("winPoints") ?? 3);
-  const drawPoints = Number(tournament.get("drawPoints") ?? 1);
-  const lossPoints = Number(tournament.get("lossPoints") ?? 0);
-  for (const match of (tournament.get("matches") ?? []) as TournamentMatch[]) {
-    if (match.status !== "completed" || match.playerIds.length < 2) continue;
-    match.playerIds.forEach((playerId) => {
-      const entry = stats.get(playerId)!;
-      entry.plays += 1;
-      const own = Number(match.scores[playerId] ?? 0);
-      const other = match.playerIds.filter((id) => id !== playerId).reduce((total, id) => total + Number(match.scores[id] ?? 0), 0);
-      entry.scoreDifferential += own - other;
-      if (!match.winnerId) { entry.draws += 1; entry.points += drawPoints; }
-      else if (match.winnerId === playerId) { entry.wins += 1; entry.points += winPoints; }
-      else { entry.losses += 1; entry.points += lossPoints; }
-      entry.winRate = Math.round((entry.wins / entry.plays) * 100);
-    });
-  }
-  return [...stats.values()].sort((a, b) => b.points - a.points || b.scoreDifferential - a.scoreDifferential || b.wins - a.wins || a.name.localeCompare(b.name));
-}
-
 export async function deleteTournament(id: string): Promise<void> {
   const context = await requireHousehold(["owner", "admin"]);
   const reference = householdCollection(context.householdId, "tournaments").doc(id);
@@ -374,7 +351,7 @@ export async function completeTournamentAction(tournamentId: string) {
     if (format !== "leaderboard") {
       const matches = (tournament.get("matches") ?? []) as TournamentMatch[];
       if (matches.some((match) => match.status !== "completed")) throw new Error("Report every match before completing the tournament.");
-      const standings = matchStandings(tournament);
+      const standings = matchStandings(fromFirestore(tournament));
       const top = standings[0];
       transaction.update(tournamentRef, {
         status: "Completed",

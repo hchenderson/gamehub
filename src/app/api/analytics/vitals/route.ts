@@ -23,7 +23,12 @@ export async function POST(request: NextRequest) {
   if (!user) return new NextResponse(null, { status: 204 });
   const parsed = metricSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Invalid metric" }, { status: 400 });
-  await enforceRateLimit({ key: `vitals_${user.uid}`, limit: 100, windowMs: 60 * 60 * 1_000 });
+  try {
+    await enforceRateLimit({ key: `vitals_${user.uid}`, limit: 100, windowMs: 60 * 60 * 1_000 });
+  } catch {
+    // Measurements are optional, so extra ones are dropped without failing the page.
+    return new NextResponse(null, { status: 429 });
+  }
   await getAdminDb().collection("analytics").add({ ...parsed.data, userId: user.uid, recordedAt: FieldValue.serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 90 * 24 * 60 * 60 * 1_000) });
   return new NextResponse(null, { status: 204 });
 }

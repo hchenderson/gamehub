@@ -108,7 +108,7 @@ export function EditTournamentDialog({ tournament, allGames, allPlayers }: EditT
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm">
+        <Button variant="outline">
             <Pencil className="mr-2 h-4 w-4" />
             Edit
         </Button>

@@ -1,214 +1,67 @@
-
-import { Header } from '@/components/header';
-import { getTournamentById } from '@/services/tournament-service';
-import { getPlaySessionsByTournamentId, type PlaySession } from '@/services/play-session-service';
-import { getGames } from '@/services/game-service';
-import { getPlayers } from '@/services/player-service';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table"
-import { Badge } from '@/components/ui/badge';
-import { Trophy, Gamepad2, Percent, Crown } from 'lucide-react';
-import { format } from 'date-fns';
-import { CompleteTournamentDialog } from '@/components/tournaments/complete-tournament-dialog';
-import { EditTournamentDialog } from '@/components/tournaments/edit-tournament-dialog';
-import { MatchBoard } from '@/components/tournaments/match-board';
-import { SaveTemplateButton } from '@/components/tournaments/save-template-button';
-import { requireHousehold } from '@/server/auth';
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Crown } from "lucide-react";
+import { GameBox } from "@/components/games/game-box";
+import { Meeple } from "@/components/meeple";
+import { PlayRow } from "@/components/play/play-row";
+import { CompleteTournamentDialog } from "@/components/tournaments/complete-tournament-dialog";
+import { EditTournamentDialog } from "@/components/tournaments/edit-tournament-dialog";
+import { MatchBoard } from "@/components/tournaments/match-board";
+import { SaveTemplateButton } from "@/components/tournaments/save-template-button";
+import { FORMAT_LABEL, championNames } from "@/components/tournaments/tournament-list";
+import { Button } from "@/components/ui/button";
+import { winRate } from "@/lib/calculations/plays";
+import { matchStandings } from "@/lib/calculations/tournaments";
+import { requireHousehold } from "@/server/auth";
+import { getGames } from "@/services/game-service";
+import { getPlaySessionsByTournamentId, type PlaySession } from "@/services/play-session-service";
+import { getPlayers } from "@/services/player-service";
+import { getTournamentById, type Tournament, type TournamentStanding } from "@/services/tournament-service";
 
 export const revalidate = 0;
 
-interface TournamentDetailsPageProps {
-  params: Promise<{
-    id: string;
-  }>;
+function playStandings(tournament: Tournament, sessions: PlaySession[]): TournamentStanding[] {
+  return tournament.playerIds.map((playerId, index) => {
+    const entries = sessions.flatMap((session) => session.players.filter((player) => player.playerId === playerId));
+    const wins = entries.filter((entry) => entry.isWinner).length;
+    return { playerId, name: tournament.playerNames[index] ?? "Player", plays: entries.length, wins, winRate: winRate(wins, entries.length) };
+  }).sort((a, b) => b.wins - a.wins || b.winRate - a.winRate || a.name.localeCompare(b.name));
 }
 
-interface PlayerStats {
-  name: string;
-  plays: number;
-  wins: number;
-  winRate: number;
-}
-
-function calculateLeaderboard(sessions: PlaySession[], playerIds: string[], playerNames: string[]): PlayerStats[] {
-  const stats: Record<string, { plays: number; wins: number }> = {};
-
-  playerIds.forEach((id) => {
-    stats[id] = { plays: 0, wins: 0 };
-  });
-
-  sessions.forEach(session => {
-    session.players.forEach(player => {
-      if (stats[player.playerId]) {
-        stats[player.playerId].plays += 1;
-        if (player.isWinner) {
-          stats[player.playerId].wins += 1;
-        }
-      }
-    });
-  });
-
-  return Object.entries(stats).map(([playerId, data]) => ({
-    name: playerNames[playerIds.indexOf(playerId)] ?? "Player",
-    plays: data.plays,
-    wins: data.wins,
-    winRate: data.plays > 0 ? Math.round((data.wins / data.plays) * 100) : 0,
-  })).sort((a, b) => b.wins - a.wins || b.winRate - a.winRate);
-}
-
-
-export default async function TournamentDetailsPage({ params }: TournamentDetailsPageProps) {
+export default async function TournamentDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const [tournament, context] = await Promise.all([getTournamentById(id), requireHousehold()]);
+  if (!tournament) notFound();
+  const [sessions, games, allPlayers] = await Promise.all([getPlaySessionsByTournamentId(id), getGames(), getPlayers()]);
   const canManage = context.role === "owner" || context.role === "admin";
+  const active = tournament.status === "Active";
+  const hasMatches = tournament.matches.length > 0;
+  const gamesById = new Map(games.map((game) => [game.id, game]));
+  const table = !active && tournament.finalStandings ? tournament.finalStandings : hasMatches ? matchStandings(tournament) : playStandings(tournament, sessions);
+  const champions = championNames(tournament);
 
-  if (!tournament) {
-    return (
-      <div className="flex w-full flex-col">
-        <Header title="Tournament Not Found" />
-        <main className="flex flex-1 items-center justify-center">
-          <p>The tournament you are looking for could not be found.</p>
-        </main>
+  return <main className="space-y-10 px-4 py-6 md:px-8 md:py-9">
+    <div>
+      <Link href="/tournaments" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="h-4 w-4" />Tournaments</Link>
+      <div className="mt-2 flex flex-wrap items-end justify-between gap-5">
+        <div><h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">{tournament.name}</h1><p className="mt-2 text-lg text-muted-foreground">{FORMAT_LABEL[tournament.format]}, {tournament.playerIds.length} players</p></div>
+        {active && <div className="flex flex-wrap items-start gap-2">{!hasMatches && <Button asChild><Link href="/log-play">Log a play</Link></Button>}<EditTournamentDialog tournament={tournament} allGames={games} allPlayers={allPlayers} /><SaveTemplateButton tournamentId={tournament.id} />{canManage && <CompleteTournamentDialog tournamentId={tournament.id} />}</div>}
       </div>
-    );
-  }
-
-  const [sessions, games, allPlayers] = await Promise.all([
-      getPlaySessionsByTournamentId(tournament.id),
-      getGames(),
-      getPlayers()
-  ]);
-
-  const gamesMap = new Map(games.map(g => [g.id, g.name]));
-  const leaderboard = tournament.status === "Completed" && tournament.finalStandings
-    ? tournament.finalStandings
-    : calculateLeaderboard(sessions, tournament.playerIds, tournament.playerNames);
-  const winner = leaderboard.length > 0 ? leaderboard[0] : null;
-
-  return (
-    <div className="flex w-full flex-col">
-      <Header title={tournament.name}>
-        {tournament.status === 'Active' && (
-          <div className="ml-auto flex items-center gap-2">
-            <SaveTemplateButton tournamentId={tournament.id} />
-            <EditTournamentDialog tournament={tournament} allGames={games} allPlayers={allPlayers} />
-            {canManage && <CompleteTournamentDialog tournamentId={tournament.id} />}
-          </div>
-        )}
-      </Header>
-      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:px-8 md:py-6">
-        <Card>
-            <CardHeader>
-                <div className="flex items-start justify-between">
-                    <CardTitle className="text-2xl">{tournament.name}</CardTitle>
-                    <Badge variant={tournament.status === 'Active' ? 'default' : 'secondary'}>
-                        {tournament.status}
-                    </Badge>
-                </div>
-                <CardDescription>
-                    Games: {tournament.gameIds.map(id => gamesMap.get(id) || 'Unknown').join(', ')}
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                        <h4 className="text-sm font-medium mb-2">Players</h4>
-                        <div className="flex flex-wrap gap-2">
-                            {tournament.playerNames.map(name => (
-                                <Badge key={name} variant="outline">{name}</Badge>
-                            ))}
-                        </div>
-                    </div>
-                     {tournament.status === 'Completed' && winner && (
-                        <div className="bg-yellow-100/50 dark:bg-yellow-900/20 p-4 rounded-lg text-center">
-                            <h4 className="text-lg font-bold text-yellow-600 dark:text-yellow-400 flex items-center justify-center gap-2">
-                                <Crown className="h-6 w-6" />
-                                Tournament Champion
-                            </h4>
-                            <p className="text-2xl font-headline mt-1">{winner.name}</p>
-                            <p className="text-sm text-muted-foreground">{winner.wins} Wins, {winner.winRate}% Win Rate</p>
-                        </div>
-                    )}
-                </div>
-            </CardContent>
-        </Card>
-
-        <MatchBoard tournamentId={tournament.id} matches={tournament.matches} playerNames={Object.fromEntries(tournament.playerIds.map((playerId, index) => [playerId, tournament.playerNames[index] ?? "Player"]))} active={tournament.status === "Active"} canManage={canManage} />
-
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
-                <CardHeader>
-                    <CardTitle>Leaderboard</CardTitle>
-                    <CardDescription>Current player standings for this tournament.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Player</TableHead>
-                                <TableHead className="text-center"><Trophy className="inline-block h-4 w-4" /></TableHead>
-                                <TableHead className="text-center"><Gamepad2 className="inline-block h-4 w-4" /></TableHead>
-                                <TableHead className="text-right"><Percent className="inline-block h-4 w-4" /></TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {leaderboard.map((player, index) => (
-                                <TableRow key={player.name} className={tournament.status === 'Completed' && index === 0 ? 'bg-green-100/50 dark:bg-green-900/20' : ''}>
-                                    <TableCell className="font-medium">{player.name}</TableCell>
-                                    <TableCell className="text-center">{player.wins}</TableCell>
-                                    <TableCell className="text-center">{player.plays}</TableCell>
-                                    <TableCell className="text-right">{player.winRate}%</TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
-                    <CardTitle>Recent Plays</CardTitle>
-                    <CardDescription>Play sessions logged for this tournament.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    {sessions.length > 0 ? (
-                        <div className="space-y-4">
-                            {sessions.map(session => {
-                                const winner = session.players.find(p => p.isWinner);
-                                const playedAtDate = new Date(session.playedAt);
-                                return (
-                                    <div key={session.id} className="flex items-center gap-4 rounded-lg border p-3">
-                                        <div className="flex-1">
-                                            <p className="font-semibold">{gamesMap.get(session.gameId) || 'Unknown Game'}</p>
-                                            <p className="text-sm text-muted-foreground">Winner: {winner?.name || 'N/A'}</p>
-                                        </div>
-                                        <div className="text-sm text-muted-foreground">
-                                            {format(playedAtDate, 'PPP')}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    ) : (
-                        <p className="text-center text-muted-foreground py-8">No plays logged for this tournament yet.</p>
-                    )}
-                </CardContent>
-            </Card>
-        </div>
-      </main>
+      <ul className="mt-5 flex flex-wrap gap-3">{tournament.gameIds.map((gameId) => { const game = gamesById.get(gameId); return <li key={gameId} className="w-16">{game ? <Link href={`/games/${gameId}`} aria-label={game.name}><GameBox game={game} /></Link> : <GameBox game={{ name: "Removed game", boxColor: "gray" }} />}</li>; })}</ul>
     </div>
-  );
+
+    {champions.length > 0 && <section aria-label="Champion" className="flex items-center gap-5 rounded-xl bg-gold p-6 text-gold-foreground md:p-8"><Crown aria-hidden className="h-14 w-14 fill-current md:h-20 md:w-20" /><div><p className="font-medium">{champions.length > 1 ? "Champions" : "Champion"}</p><p className="font-headline text-3xl font-extrabold tracking-[-0.03em] md:text-5xl">{champions.join(" and ")}</p></div></section>}
+
+    <MatchBoard tournamentId={tournament.id} matches={tournament.matches} playerNames={Object.fromEntries(tournament.playerIds.map((playerId, index) => [playerId, tournament.playerNames[index] ?? "Player"]))} active={active} canManage={canManage} knockout={tournament.format === "single-elimination"} />
+
+    <div className="grid grid-cols-1 gap-x-10 gap-y-10 lg:grid-cols-2">
+      <section aria-labelledby="table"><h2 id="table" className="mb-3 text-xl font-bold">{active ? "Standings" : "Final standings"}</h2>
+        <table className="w-full"><thead><tr className="border-b text-sm text-muted-foreground"><th className="py-2 text-left font-normal">Player</th><th className="w-14 text-right font-normal">Wins</th><th className="w-14 text-right font-normal">{hasMatches ? "Games" : "Plays"}</th><th className="w-16 text-right font-normal">{hasMatches ? "Points" : "Rate"}</th></tr></thead>
+          <tbody className="divide-y">{table.map((row, index) => <tr key={row.playerId ?? `${row.name}-${index}`}><td className="py-2.5"><span className="flex items-center gap-2.5"><Meeple id={row.playerId ?? row.name} className="h-6 w-6" /><span className="font-medium">{row.name}</span></span></td><td className="text-right font-headline text-lg font-extrabold tabular-nums">{row.wins}</td><td className="text-right tabular-nums">{row.plays}</td><td className="text-right tabular-nums">{hasMatches && row.points !== undefined ? row.points : `${row.winRate}%`}</td></tr>)}</tbody></table>
+      </section>
+      <section aria-labelledby="tournament-plays"><h2 id="tournament-plays" className="text-xl font-bold">Logged plays</h2>
+        {sessions.length ? <ul className="mt-1 divide-y">{sessions.map((session) => <PlayRow key={session.id} session={session} game={gamesById.get(session.gameId)} href={gamesById.has(session.gameId) ? `/games/${session.gameId}` : undefined} />)}</ul> : <p className="mt-2 text-muted-foreground">{hasMatches ? "Match results are kept in the board above." : "Choose this tournament when you log a play and it will count here."}</p>}
+      </section>
+    </div>
+  </main>;
 }

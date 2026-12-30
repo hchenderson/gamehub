@@ -5,14 +5,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { Panel } from '@/components/ui/panel';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import {
   Form,
   FormControl,
@@ -50,15 +44,15 @@ export function FeedbackForm() {
     try {
       await addFeedback(data.message, data.category);
       toast({
-        title: 'Feedback Submitted!',
-        description: 'Thank you for your feedback. We appreciate you taking the time to help us improve.',
+        title: 'Feedback sent',
+        description: 'Thanks. You can follow its status below.',
       });
       form.reset();
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Error Submitting Feedback',
-        description: 'There was a problem submitting your feedback. Please try again.',
+        title: 'Feedback not sent',
+        description: 'Your message is still here, so try again.',
       });
       console.error('Error submitting feedback: ', error);
     } finally {
@@ -67,14 +61,7 @@ export function FeedbackForm() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Share Your Thoughts</CardTitle>
-        <CardDescription>
-          Have an idea for a new feature? Encountered a bug? Let us know!
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <Panel title="Tell us what you think" description="A bug, an idea or anything else.">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <FormField
@@ -82,7 +69,7 @@ export function FeedbackForm() {
               name="category"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Category</FormLabel>
+                  <FormLabel>Type</FormLabel>
                   <Select value={field.value} onValueChange={field.onChange}>
                     <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
                     <SelectContent>
@@ -100,10 +87,9 @@ export function FeedbackForm() {
               name="message"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Your Feedback</FormLabel>
+                  <FormLabel>Message</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Tell us what you're thinking..."
                       className="min-h-[150px]"
                       {...field}
                     />
@@ -113,11 +99,10 @@ export function FeedbackForm() {
               )}
             />
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? 'Submitting...' : 'Submit Feedback'}
+              {isSubmitting ? 'Sending…' : 'Send feedback'}
             </Button>
           </form>
         </Form>
-      </CardContent>
-    </Card>
+    </Panel>
   );
 }

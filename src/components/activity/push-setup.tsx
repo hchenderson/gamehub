@@ -10,7 +10,7 @@ export function PushSetup() {
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
   const vapidKey = process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY;
-  if (!vapidKey) return <p className="text-xs text-muted-foreground">Push delivery becomes available when the Firebase Web Push certificate is configured.</p>;
+  if (!vapidKey) return <p className="text-sm text-muted-foreground">Device notifications aren't set up for this app yet.</p>;
   const enable = () => startTransition(async () => {
     setMessage("");
     try {

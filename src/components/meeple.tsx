@@ -1,7 +1,7 @@
 import { stableIndex } from "@/lib/box-color";
 import { cn } from "@/lib/utils";
 
-const COLORS = ["#c5473a", "#2f6fb5", "#e0a92e", "#3f8d5a", "#7d5aa6", "#d57a35", "#2a8d8f", "#c0608c", "#7a8c2e", "#8a5a3c", "#5b6f86", "#3a3f47"];
+const COLORS = ["#c5473a", "#2f6fb5", "#e0a92e", "#3f8d5a", "#7d5aa6", "#d57a35", "#2a8d8f", "#c0608c", "#7a8c2e", "#8a5a3c", "#5b6f86"];
 
 /** Each player gets one lasting piece color, derived from their player record. */
 export function Meeple({ id, className }: { id: string; className?: string }) {

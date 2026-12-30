@@ -1,56 +1,22 @@
-
-
-import { Header } from '@/components/header';
-import { FeedbackForm } from '@/components/feedback/feedback-form';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { getFeedback } from '@/services/feedback-service';
-import { formatDistanceToNow } from 'date-fns';
+import { FeedbackForm } from "@/components/feedback/feedback-form";
+import { Header } from "@/components/header";
+import { PlayDate } from "@/components/play-date";
+import { getFeedback } from "@/services/feedback-service";
 
 export const revalidate = 0;
 
-async function PastFeedback() {
-    const feedbackItems = await getFeedback();
+const CATEGORY = { bug: "Bug", idea: "Idea", other: "Other" };
+const STATUS = { new: "Sent", reviewed: "Read", closed: "Closed" };
 
-    return (
-        <Card className="mt-8">
-            <CardHeader>
-                <CardTitle>Your Previous Feedback</CardTitle>
-                <CardDescription>Only feedback submitted by your account is shown here.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                {feedbackItems.length > 0 ? (
-                    <div className="space-y-4">
-                        {feedbackItems.map((item) => (
-                            <div key={item.id} className="flex items-start gap-4 rounded-lg border p-4">
-                                <div className="flex-1">
-                                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{item.category} · {item.status}</p>
-                                    <p className="mt-1 text-sm">{item.message}</p>
-                                    <p className="text-xs text-muted-foreground mt-2">
-                                        {formatDistanceToNow(new Date(item.submittedAt), { addSuffix: true })}
-                                    </p>
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                ) : (
-                    <div className="text-center text-muted-foreground py-8">
-                        <p>No feedback has been submitted yet.</p>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
-    );
-}
-
-
-export default function FeedbackPage() {
-  return (
-    <div className="flex w-full flex-col">
-      <Header title="Submit Feedback" />
-      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:px-8 md:py-6">
-        <FeedbackForm />
-        <PastFeedback />
-      </main>
-    </div>
-  );
+export default async function FeedbackPage() {
+  const items = await getFeedback();
+  return <div className="flex w-full flex-col">
+    <Header title="Feedback" />
+    <main className="grid grid-cols-1 gap-x-10 gap-y-10 px-4 py-4 md:px-8 md:py-6 lg:grid-cols-2">
+      <FeedbackForm />
+      <section aria-labelledby="sent"><h2 id="sent" className="text-xl font-bold">What you've sent</h2>
+        {items.length ? <ul className="mt-1 divide-y">{items.map((item) => <li key={item.id} className="py-3"><p className="whitespace-pre-line">{item.message}</p><p className="mt-1 text-sm text-muted-foreground">{CATEGORY[item.category]}, {STATUS[item.status].toLowerCase()}, <PlayDate iso={item.submittedAt} /></p></li>)}</ul> : <p className="mt-1 text-muted-foreground">Nothing yet. Only you can see this list.</p>}
+      </section>
+    </main>
+  </div>;
 }

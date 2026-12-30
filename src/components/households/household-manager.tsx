@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConfirmButton } from "@/components/ui/confirm-button";
+import { Panel } from "@/components/ui/panel";
+import { Meeple } from "@/components/meeple";
 import {
   createHouseholdAction,
   archiveHouseholdAction,
@@ -46,6 +48,7 @@ export function HouseholdManager({ households, active }: HouseholdManagerProps) 
   const [householdName, setHouseholdName] = useState(active?.name ?? "");
   const [archiveConfirmation, setArchiveConfirmation] = useState("");
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
 
   const run = (operation: () => Promise<unknown>) => {
     setError("");
@@ -59,135 +62,35 @@ export function HouseholdManager({ households, active }: HouseholdManagerProps) 
     });
   };
 
-  return (
-    <div className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardHeader>
-          <CardTitle>Your households</CardTitle>
-          <CardDescription>Switch contexts without mixing one household’s records into another.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          {households.length === 0 && <p className="text-sm text-muted-foreground">Create or join your first household.</p>}
-          {households.map((household) => (
-            <div key={household.id} className="flex items-center justify-between rounded-lg border p-3">
-              <div>
-                <p className="font-medium">{household.name}</p>
-                <p className="text-xs capitalize text-muted-foreground">{household.role}</p>
-              </div>
-              <Button
-                variant={active?.id === household.id ? "secondary" : "outline"}
-                disabled={pending || active?.id === household.id}
-                onClick={() => run(() => setActiveHouseholdAction(household.id))}
-              >
-                {active?.id === household.id ? "Active" : "Switch"}
-              </Button>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
+  const canManage = active?.role === "owner" || active?.role === "admin";
+  return <div className="space-y-6">
+    {error && <p role="alert" className="rounded-md bg-destructive/10 px-4 py-3 font-medium text-destructive">{error}</p>}
+    {active && <>
+      <Panel title="Members" description={active.members.length === 1 ? "Just you so far. Share the invite link to add your family or group." : `${active.members.length} people share these games and plays.`}>
+        <ul className="divide-y">{active.members.map((member) => <li key={member.userId} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+          <Meeple id={member.userId} className="h-9 w-9" />
+          <div className="min-w-0 flex-1 basis-40"><p className="truncate font-semibold">{member.displayName}{member.userId === active.currentUserId && <span className="font-normal text-muted-foreground"> (you)</span>}</p><p className="truncate text-sm text-muted-foreground">{member.email}</p></div>
+          <span className="capitalize text-muted-foreground">{member.role}</span>
+          {active.role === "owner" && member.role !== "owner" && <><Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => updateMemberRoleAction(member.userId, member.role === "admin" ? "member" : "admin"))}>Make {member.role === "admin" ? "member" : "admin"}</Button>
+            <ConfirmButton size="sm" variant="outline" disabled={pending} title={`Make ${member.displayName} the owner?`} description={`They take over ${active.name} and you become an admin.`} action="Make owner" onConfirm={() => run(() => transferOwnershipAction(member.userId))}>Make owner</ConfirmButton></>}
+          {member.userId !== active.currentUserId && member.role !== "owner" && (active.role === "owner" || (active.role === "admin" && member.role === "member")) && <ConfirmButton size="sm" variant="ghost" className="text-destructive" disabled={pending} title={`Remove ${member.displayName}?`} description="They lose access to this household. Their past plays stay in the history." action="Remove" onConfirm={() => run(() => removeMemberAction(member.userId))}>Remove</ConfirmButton>}
+        </li>)}</ul>
+        {active.inviteCode && <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-muted p-4"><p className="mr-auto">Invite code <code className="ml-2 font-headline text-xl font-extrabold tracking-[0.12em]">{active.inviteCode}</code></p>
+          {canManage && <><Button variant="outline" onClick={() => void navigator.clipboard.writeText(`${window.location.origin}/households?invite=${active.inviteCode}`).then(() => setCopied(true), () => setError("The link couldn't be copied. Share the code instead."))}>{copied ? "Link copied" : "Copy invite link"}</Button><Button variant="ghost" disabled={pending} onClick={() => run(rotateInviteCodeAction)}>New code</Button><Button variant="ghost" disabled={pending} onClick={() => run(() => revokeInviteAction(active.inviteCode!))}>Turn off</Button></>}
+        </div>}
+        {canManage && !active.inviteCode && <Button className="mt-4" variant="outline" disabled={pending} onClick={() => run(rotateInviteCodeAction)}>Create an invite code</Button>}
+      </Panel>
+      {canManage && <Panel title="Name"><form className="flex flex-wrap gap-2" onSubmit={(event) => { event.preventDefault(); run(() => renameHouseholdAction(householdName)); }}><Input aria-label="Household name" className="h-11 max-w-sm flex-1" value={householdName} onChange={(event) => setHouseholdName(event.target.value)} maxLength={80} /><Button type="submit" disabled={pending || !householdName.trim() || householdName.trim() === active.name}>Rename</Button></form></Panel>}
+    </>}
 
-      <div className="space-y-6">
-        <Card>
-          <CardHeader><CardTitle>Create a household</CardTitle></CardHeader>
-          <CardContent className="space-y-3">
-            <Label htmlFor="householdName">Household or group name</Label>
-            <Input id="householdName" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} />
-            <Button disabled={pending || !name.trim()} onClick={() => run(() => createHouseholdAction({ name }))}>Create household</Button>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle>Join a household</CardTitle><CardDescription>Ask an owner or admin for their invite code.</CardDescription></CardHeader>
-          <CardContent className="space-y-3">
-            <Label htmlFor="inviteCode">Invite code</Label>
-            <Input id="inviteCode" value={inviteCode} onChange={(event) => setInviteCode(event.target.value.toUpperCase())} maxLength={8} />
-            <div className="flex flex-wrap gap-2">
-              <Button disabled={pending || inviteCode.length !== 8} onClick={() => run(() => joinHouseholdAction({ inviteCode }))}>Accept and join</Button>
-              <Button variant="outline" disabled={pending || inviteCode.length !== 8} onClick={() => run(() => declineHouseholdInviteAction(inviteCode))}>Decline</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+    {households.length > 1 && <Panel title="Your households" description="Each one keeps its own games, players and plays."><ul className="divide-y">{households.map((household) => <li key={household.id} className="flex items-center justify-between gap-4 py-3"><div><p className="font-semibold">{household.name}</p><p className="text-sm capitalize text-muted-foreground">{household.role}</p></div>{active?.id === household.id ? <span className="text-muted-foreground">Open now</span> : <Button variant="outline" disabled={pending} onClick={() => run(() => setActiveHouseholdAction(household.id))}>Switch</Button>}</li>)}</ul></Panel>}
 
-      {active && (
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>{active.name}</CardTitle>
-            <CardDescription>{active.members.length} member{active.members.length === 1 ? "" : "s"}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {active.inviteCode && (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg bg-muted p-3">
-                <span className="text-sm">Invite code:</span>
-                <code className="font-bold tracking-widest">{active.inviteCode}</code>
-                {(active.role === "owner" || active.role === "admin") && (
-                  <>
-                    <Button size="sm" variant="outline" onClick={() => navigator.clipboard.writeText(`${window.location.origin}/households?invite=${active.inviteCode}`)}>Copy invite link</Button>
-                    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(rotateInviteCodeAction)}>Regenerate</Button>
-                    <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => revokeInviteAction(active.inviteCode!))}>Revoke</Button>
-                  </>
-                )}
-              </div>
-            )}
-            {(active.role === "owner" || active.role === "admin") && (
-              <div className="grid gap-3 rounded-lg border p-4 md:grid-cols-[1fr_auto] md:items-end">
-                <div className="space-y-2">
-                  <Label htmlFor="activeHouseholdName">Household name</Label>
-                  <Input id="activeHouseholdName" value={householdName} onChange={(event) => setHouseholdName(event.target.value)} maxLength={80} />
-                </div>
-                <Button disabled={pending || !householdName.trim() || householdName.trim() === active.name} onClick={() => run(() => renameHouseholdAction(householdName))}>Rename</Button>
-              </div>
-            )}
-            {active.members.map((member) => (
-              <div key={member.userId} className="flex flex-wrap items-center justify-between gap-3 border-b py-2 last:border-0">
-                <div><p className="font-medium">{member.displayName}</p><p className="text-xs text-muted-foreground">{member.email}</p></div>
-                <div className="flex items-center gap-2">
-                  <span className="text-sm capitalize text-muted-foreground">{member.role}</span>
-                  {active.role === "owner" && member.role !== "owner" && (
-                    <>
-                      <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => updateMemberRoleAction(member.userId, member.role === "admin" ? "member" : "admin"))}>
-                        Make {member.role === "admin" ? "member" : "admin"}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        disabled={pending}
-                        onClick={() => {
-                          if (window.confirm(`Transfer ownership of ${active.name} to ${member.displayName}? You will become an admin.`)) {
-                            run(() => transferOwnershipAction(member.userId));
-                          }
-                        }}
-                      >
-                        Make owner
-                      </Button>
-                    </>
-                  )}
-                  {member.userId !== active.currentUserId && member.role !== "owner" && (active.role === "owner" || (active.role === "admin" && member.role === "member")) && (
-                    <Button size="sm" variant="destructive" disabled={pending} onClick={() => run(() => removeMemberAction(member.userId))}>Remove</Button>
-                  )}
-                </div>
-              </div>
-            ))}
-            {active.role !== "owner" && (
-              <div className="flex items-center justify-between gap-4 rounded-lg border border-destructive/30 p-3">
-                <p className="text-sm text-muted-foreground">Leaving removes your access but preserves this household’s history.</p>
-                <Button variant="destructive" disabled={pending} onClick={() => run(leaveHouseholdAction)}>Leave household</Button>
-              </div>
-            )}
-            {active.role === "owner" && (
-              <div className="space-y-3 rounded-lg border border-destructive/40 p-4">
-                <div><p className="font-medium text-destructive">Archive household</p><p className="text-sm text-muted-foreground">This immediately removes member access while preserving all records for recovery.</p></div>
-                <Label htmlFor="archiveConfirmation">Enter “{active.name}” to confirm</Label>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <Input id="archiveConfirmation" value={archiveConfirmation} onChange={(event) => setArchiveConfirmation(event.target.value)} />
-                  <Button variant="destructive" disabled={pending || archiveConfirmation !== active.name} onClick={() => run(() => archiveHouseholdAction(archiveConfirmation))}>Archive household</Button>
-                </div>
-              </div>
-            )}
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          </CardContent>
-        </Card>
-      )}
-      {!active && error && <p role="alert" className="text-sm text-destructive lg:col-span-2">{error}</p>}
+    <div className="grid gap-6 md:grid-cols-2">
+      <Panel title="Join a household" description="Enter the 8-character code someone shared with you."><Label htmlFor="inviteCode">Invite code</Label><Input id="inviteCode" className="mt-1.5 h-11 font-headline text-lg font-bold tracking-[0.12em] md:text-lg" value={inviteCode} onChange={(event) => setInviteCode(event.target.value.toUpperCase())} maxLength={8} /><div className="mt-3 flex flex-wrap gap-2"><Button disabled={pending || inviteCode.length !== 8} onClick={() => run(() => joinHouseholdAction({ inviteCode }))}>Join</Button><Button variant="ghost" disabled={pending || inviteCode.length !== 8} onClick={() => run(() => declineHouseholdInviteAction(inviteCode))}>Decline</Button></div></Panel>
+      <Panel title="Start a new household" description="For a separate group with its own shelf."><Label htmlFor="householdName">Name</Label><Input id="householdName" className="mt-1.5 h-11" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} /><Button className="mt-3" disabled={pending || !name.trim()} onClick={() => run(() => createHouseholdAction({ name }))}>Create household</Button></Panel>
     </div>
-  );
+
+    {active && active.role !== "owner" && <Panel tone="danger" title={`Leave ${active.name}`} description="You lose access. Your past plays stay in the household's history."><ConfirmButton variant="destructive" disabled={pending} title={`Leave ${active.name}?`} description="You'll need a new invite to come back." action="Leave" onConfirm={() => run(leaveHouseholdAction)}>Leave household</ConfirmButton></Panel>}
+    {active?.role === "owner" && <Panel tone="danger" title={`Archive ${active.name}`} description="Everyone loses access right away. The records are kept so they can be recovered."><Label htmlFor="archiveConfirmation">Type “{active.name}” to confirm</Label><div className="mt-1.5 flex flex-wrap gap-2"><Input id="archiveConfirmation" className="h-11 max-w-sm flex-1" value={archiveConfirmation} onChange={(event) => setArchiveConfirmation(event.target.value)} /><Button variant="destructive" disabled={pending || archiveConfirmation !== active.name} onClick={() => run(() => archiveHouseholdAction(archiveConfirmation))}>Archive household</Button></div></Panel>}
+  </div>;
 }

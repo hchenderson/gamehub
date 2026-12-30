@@ -14,8 +14,8 @@ export default async function HouseholdsPage() {
 
   return (
     <div className="flex w-full flex-col">
-      <Header title="Households" />
-      <main className="p-4 md:px-8 md:py-6"><HouseholdManager households={households} active={active} /></main>
+      <Header title={active?.name ?? "Household"} />
+      <main className="px-4 py-4 md:px-8 md:py-6"><HouseholdManager households={households} active={active} /></main>
     </div>
   );
 }

@@ -2,7 +2,10 @@ import { describe, expect, it } from "vitest";
 import { boxColors } from "@/lib/box-color";
 import { playsByMonth, rankedPlayers, resultHeadline, standings } from "@/lib/calculations/plays";
 import { toPlaySession, winnerKeys, type DraftPlayer, type PlayDraft } from "@/lib/play-draft";
+import { suggestGames } from "@/lib/calculations/suggestions";
+import { matchStandings } from "@/lib/calculations/tournaments";
 import { playSessionInputSchema } from "@/schemas/domain";
+import type { Game } from "@/services/game-service";
 import type { PlaySession } from "@/services/play-session-service";
 
 const player = (key: string, score = ""): DraftPlayer => ({ key, playerId: key, name: key, score, isWinner: false, placement: "", team: "", role: "", faction: "" });
@@ -61,4 +64,17 @@ it("reads box colors as people type them", () => {
   expect(boxColors("Dark blue", "x").background).not.toBe(boxColors("blue", "x").background);
   expect(boxColors("", "Moss")).toEqual(boxColors("", "Moss"));
   expect(boxColors("white", "x").ink).toBe("#17231d");
+});
+
+it("scores tournament matches and counts a draw", () => {
+  const match = (id: string, playerIds: string[], scores: Record<string, number>, winnerId: string | null) => ({ id, round: 1, label: id, playerIds, sourceMatchIds: [], status: "completed" as const, scores, winnerId });
+  const table = matchStandings({ playerIds: ["a", "b"], playerNames: ["Ada", "Bo"], matches: [match("1", ["a", "b"], { a: 5, b: 3 }, "a"), match("2", ["a", "b"], { a: 4, b: 4 }, null), match("bye", ["a"], {}, "a")] });
+  expect(table.map((row) => [row.name, row.points, row.plays, row.scoreDifferential])).toEqual([["Ada", 4, 2, 2], ["Bo", 1, 2, -2]]);
+});
+
+it("suggests every game that can be started in the time available", () => {
+  const game = (id: string, change = {}) => ({ id, name: id, minPlayers: 2, maxPlayers: 4, minTime: 15, maxTime: 20, gameMechanic: "Dice", collectionStatus: "owned", availability: "available", kind: "base", isFavorite: false, ...change }) as unknown as Game;
+  const criteria = { players: 3, minutes: 90, mechanic: "", favoritesOnly: false, order: "least-recent" as const };
+  const result = suggestGames([game("recent"), game("never"), game("long", { minTime: 120 }), game("duel", { maxPlayers: 2 }), game("lent", { availability: "loaned" })], new Map([["recent", "2026-01-01"]]), criteria);
+  expect(result.map((entry) => entry.id)).toEqual(["never", "recent"]);
 });
