@@ -66,16 +66,21 @@ export async function resolvePlayersInTransaction(
       throw new Error(`Player ${candidate.input.name} is archived.`);
     }
 
+    const userId = document.exists ? document.get("linkedUserId") as string | null | undefined : undefined;
+    const team = candidate.input.team?.trim();
+    const role = candidate.input.role?.trim();
+    const faction = candidate.input.faction?.trim();
+    // Firestore rejects undefined values, so blank optional fields must be left out.
     return {
       playerId: candidate.playerId,
-      userId: document.exists ? document.get("linkedUserId") ?? undefined : undefined,
+      ...(userId ? { userId } : {}),
       name: document.exists ? String(document.get("displayName")) : candidate.input.name.trim(),
       score: candidate.input.score ?? 0,
       isWinner: candidate.input.isWinner ?? false,
-      placement: candidate.input.placement,
-      team: candidate.input.team?.trim() || undefined,
-      role: candidate.input.role?.trim() || undefined,
-      faction: candidate.input.faction?.trim() || undefined,
+      ...(candidate.input.placement !== undefined ? { placement: candidate.input.placement } : {}),
+      ...(team ? { team } : {}),
+      ...(role ? { role } : {}),
+      ...(faction ? { faction } : {}),
     };
   });
 }
