@@ -23,7 +23,7 @@ export const gameInputSchema = z
   .object({
     name: trimmedText("Game name", 120),
     gameMechanic: trimmedText("Game mechanic", 120),
-    boxColor: trimmedText("Box color", 60),
+    boxColor: z.string().trim().max(60, "Box color is too long").default(""),
     minPlayers: z.coerce.number().int().min(1).max(100),
     maxPlayers: z.coerce.number().int().min(1).max(100),
     minTime: z.coerce.number().int().min(1).max(10_080),

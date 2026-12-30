@@ -93,7 +93,7 @@ export async function claimPlayerAction(playerId: string) {
     .limit(5)
     .get();
   for (const linked of linkedPlayers.docs) {
-    if (linked.id !== playerId) await mergePlayerRecords(context.householdId, linked.id, playerId, context.user.uid, true);
+    if (linked.id !== playerId) await mergePlayerRecords(context.householdId, linked.id, playerId, actorFrom(context), true);
   }
   await householdCollection(context.householdId, "players").doc(playerId).set({
     linkedUserId: context.user.uid,
@@ -116,7 +116,7 @@ export async function claimPlayerAction(playerId: string) {
 export async function mergePlayersAction(input: { sourcePlayerId: string; targetPlayerId: string }) {
   const context = await requireHousehold(["owner", "admin"]);
   const parsed = playerMergeSchema.parse(input);
-  await mergePlayerRecords(context.householdId, parsed.sourcePlayerId, parsed.targetPlayerId, context.user.uid, false);
+  await mergePlayerRecords(context.householdId, parsed.sourcePlayerId, parsed.targetPlayerId, actorFrom(context), false);
   await recordActivity({
     householdId: context.householdId,
     actorId: context.user.uid,
@@ -130,11 +130,17 @@ export async function mergePlayersAction(input: { sourcePlayerId: string; target
   revalidatePath("/", "layout");
 }
 
+interface MergeActor { id: string; name: string }
+
+function actorFrom(context: { user: { uid: string; name?: string; email?: string } }): MergeActor {
+  return { id: context.user.uid, name: String(context.user.name ?? context.user.email ?? "Member") };
+}
+
 async function mergePlayerRecords(
   householdId: string,
   sourcePlayerId: string,
   targetPlayerId: string,
-  actorId: string,
+  actor: MergeActor,
   allowSameLinkedUser: boolean,
 ) {
   const players = householdCollection(householdId, "players");
@@ -150,77 +156,95 @@ async function mergePlayerRecords(
 
   const operationId = `${sourcePlayerId}_${targetPlayerId}`.replace(/[^a-zA-Z0-9_-]/g, "_");
   const operation = householdCollection(householdId, "playerMerges").doc(operationId);
+  const [sessions, tournaments] = await Promise.all([
+    allCollectionDocuments(householdCollection(householdId, "playSessions")),
+    allCollectionDocuments(householdCollection(householdId, "tournaments")),
+  ]);
+  const updates: Array<{ ref: FirebaseFirestore.DocumentReference; data: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData>; revision?: FirebaseFirestore.DocumentData }> = [];
+
+  const targetName = String(target.get("displayName") ?? "Player");
+  const activeSessions = sessions.filter((session) => !session.get("archivedAt"));
+  const activeTournaments = tournaments.filter((tournament) => !tournament.get("archivedAt"));
+
+  // Two records that took part in the same play or tournament competed against
+  // each other. Combining them would invent a score, so refuse before writing.
+  const appearsTogether = (ids: unknown[]) => ids.includes(sourcePlayerId) && ids.includes(targetPlayerId);
+  if (activeSessions.some((session) => appearsTogether(((session.get("players") ?? []) as Array<{ playerId?: string }>).map((entry) => entry.playerId)))) {
+    throw new Error("These players appear together in a recorded play, so they cannot be merged. Correct that play first.");
+  }
+  if (activeTournaments.some((tournament) => appearsTogether((tournament.get("playerIds") ?? []) as string[]))) {
+    throw new Error("These players are both registered in the same tournament, so they cannot be merged.");
+  }
+
+  const moveId = (id: string) => id === sourcePlayerId ? targetPlayerId : id;
+
+  activeSessions.forEach((session) => {
+    const entries = (session.get("players") ?? []) as Array<Record<string, unknown>>;
+    if (!entries.some((entry) => entry.playerId === sourcePlayerId)) return;
+    const linkedUserId = targetUser ?? sourceUser;
+    // Keep every entry in place: round results refer to players by position.
+    const players = entries.map((entry) => entry.playerId === sourcePlayerId
+      ? { ...entry, playerId: targetPlayerId, name: targetName, ...(linkedUserId ? { userId: linkedUserId } : {}) }
+      : entry);
+    updates.push({
+      ref: session.ref,
+      data: { players, updatedAt: FieldValue.serverTimestamp(), updatedBy: actor.id },
+      revision: {
+        sessionId: session.id,
+        action: "updated",
+        reason: "Merged duplicate player records",
+        before: session.data(),
+        changedBy: actor.id,
+        changedByName: actor.name,
+        changedAt: FieldValue.serverTimestamp(),
+      },
+    });
+  });
+
+  activeTournaments.forEach((tournament) => {
+    const ids = (tournament.get("playerIds") ?? []) as string[];
+    if (!ids.includes(sourcePlayerId)) return;
+    const names = (tournament.get("playerNames") ?? []) as string[];
+    const matches = ((tournament.get("matches") ?? []) as Array<Record<string, unknown>>).map((match) => ({
+      ...match,
+      ...(Array.isArray(match.playerIds) ? { playerIds: (match.playerIds as string[]).map(moveId) } : {}),
+      ...(match.scores && typeof match.scores === "object"
+        ? { scores: Object.fromEntries(Object.entries(match.scores).map(([id, score]) => [moveId(id), score])) }
+        : {}),
+      ...(match.winnerId === sourcePlayerId ? { winnerId: targetPlayerId } : {}),
+    }));
+    const standings = tournament.get("finalStandings") as Array<Record<string, unknown>> | undefined;
+    const champions = tournament.get("championPlayerIds") as string[] | undefined;
+    updates.push({
+      ref: tournament.ref,
+      data: {
+        playerIds: ids.map(moveId),
+        playerNames: ids.map((id, index) => id === sourcePlayerId ? targetName : names[index] ?? "Player"),
+        matches,
+        ...(Array.isArray(standings)
+          ? { finalStandings: standings.map((entry) => entry.playerId === sourcePlayerId ? { ...entry, playerId: targetPlayerId, name: targetName } : entry) }
+          : {}),
+        ...(Array.isArray(champions) ? { championPlayerIds: champions.map(moveId) } : {}),
+        updatedAt: FieldValue.serverTimestamp(),
+        updatedBy: actor.id,
+      },
+    });
+  });
+
   await operation.set({
     sourcePlayerId,
     targetPlayerId,
     status: "running",
     startedAt: FieldValue.serverTimestamp(),
-    startedBy: actorId,
+    startedBy: actor.id,
   }, { merge: true });
 
-  const [sessions, tournaments] = await Promise.all([
-    allCollectionDocuments(householdCollection(householdId, "playSessions")),
-    allCollectionDocuments(householdCollection(householdId, "tournaments")),
-  ]);
-  const updates: Array<{ ref: FirebaseFirestore.DocumentReference; data: FirebaseFirestore.UpdateData<FirebaseFirestore.DocumentData> }> = [];
-
-  sessions.filter((session) => !session.get("archivedAt")).forEach((session) => {
-    const entries = (session.get("players") ?? []) as Array<Record<string, unknown>>;
-    if (!entries.some((entry) => entry.playerId === sourcePlayerId)) return;
-    const rewritten: Array<Record<string, unknown>> = [];
-    let combinedTarget: Record<string, unknown> | undefined;
-    for (const entry of entries) {
-      if (entry.playerId !== sourcePlayerId && entry.playerId !== targetPlayerId) {
-        rewritten.push(entry);
-        continue;
-      }
-      if (!combinedTarget) {
-        combinedTarget = {
-          ...entry,
-          playerId: targetPlayerId,
-          userId: targetUser ?? sourceUser ?? entry.userId ?? null,
-          name: String(target.get("displayName") ?? entry.name ?? "Player"),
-        };
-        rewritten.push(combinedTarget);
-      } else {
-        combinedTarget.score = Number(combinedTarget.score ?? 0) + Number(entry.score ?? 0);
-        combinedTarget.isWinner = combinedTarget.isWinner === true || entry.isWinner === true;
-        const placements = [combinedTarget.placement, entry.placement]
-          .map(Number)
-          .filter((placement) => Number.isInteger(placement) && placement > 0);
-        if (placements.length) combinedTarget.placement = Math.min(...placements);
-        else delete combinedTarget.placement;
-        if (!combinedTarget.team && entry.team) combinedTarget.team = entry.team;
-      }
-    }
-    updates.push({ ref: session.ref, data: { players: rewritten, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorId } });
-  });
-
-  tournaments.filter((tournament) => !tournament.get("archivedAt")).forEach((tournament) => {
-    const ids = [...(tournament.get("playerIds") ?? [])] as string[];
-    if (!ids.includes(sourcePlayerId)) return;
-    const names = [...(tournament.get("playerNames") ?? [])] as string[];
-    const rewrittenIds: string[] = [];
-    const rewrittenNames: string[] = [];
-    ids.forEach((id, index) => {
-      const replacement = id === sourcePlayerId ? targetPlayerId : id;
-      if (rewrittenIds.includes(replacement)) return;
-      rewrittenIds.push(replacement);
-      rewrittenNames.push(replacement === targetPlayerId ? String(target.get("displayName") ?? "Player") : names[index] ?? "Player");
-    });
-    const matches = ((tournament.get("matches") ?? []) as Array<Record<string, unknown>>).map((match) => ({
-      ...match,
-      playerIds: Array.isArray(match.playerIds)
-        ? [...new Set((match.playerIds as string[]).map((id) => id === sourcePlayerId ? targetPlayerId : id))]
-        : match.playerIds,
-      winnerId: match.winnerId === sourcePlayerId ? targetPlayerId : match.winnerId,
-    }));
-    updates.push({ ref: tournament.ref, data: { playerIds: rewrittenIds, playerNames: rewrittenNames, matches, updatedAt: FieldValue.serverTimestamp(), updatedBy: actorId } });
-  });
-
-  for (let index = 0; index < updates.length; index += 350) {
+  for (let index = 0; index < updates.length; index += 200) {
     const batch = players.firestore.batch();
-    updates.slice(index, index + 350).forEach((update) => batch.update(update.ref, update.data));
+    updates.slice(index, index + 200).forEach((update) => {
+      batch.update(update.ref, update.data);
+      if (update.revision) batch.create(householdCollection(householdId, "sessionRevisions").doc(), update.revision);
+    });
     await batch.commit();
   }
 
@@ -228,13 +252,13 @@ async function mergePlayerRecords(
   batch.set(players.doc(targetPlayerId), {
     linkedUserId: targetUser ?? sourceUser ?? null,
     updatedAt: FieldValue.serverTimestamp(),
-    updatedBy: actorId,
+    updatedBy: actor.id,
   }, { merge: true });
   batch.update(players.doc(sourcePlayerId), {
     status: "merged",
     mergedIntoPlayerId: targetPlayerId,
     archivedAt: FieldValue.serverTimestamp(),
-    archivedBy: actorId,
+    archivedBy: actor.id,
   });
   if (sourceUser) batch.set(householdRef(householdId).collection("members").doc(sourceUser), { playerId: targetPlayerId }, { merge: true });
   batch.set(operation, { status: "completed", completedAt: FieldValue.serverTimestamp(), updatedDocuments: updates.length }, { merge: true });

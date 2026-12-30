@@ -33,7 +33,7 @@ import { useRouter } from 'next/navigation';
 const addGameSchema = z.object({
   name: z.string().min(1, 'Game name is required'),
   gameMechanic: z.string().min(1, 'Game mechanic is required'),
-  boxColor: z.string().min(1, 'Box color is required'),
+  boxColor: z.string().max(60, 'Box color is too long'),
   minPlayers: z.coerce.number().min(1, 'Must have at least 1 player'),
   maxPlayers: z.coerce.number().min(1, 'Must have at least 1 player'),
   minTime: z.coerce.number().min(1, 'Playtime must be at least 1 minute'),

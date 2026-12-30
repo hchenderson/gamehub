@@ -208,7 +208,7 @@ export async function updatePlaySession(id: string, input: UpdatePlaySessionData
       playTime: parsed.playTime ?? Number(current.get("playTime")),
       players: effectivePlayers,
       tournamentId: tournamentId ?? undefined,
-      playedAt: parsed.playedAt ?? current.get("playedAt"),
+      playedAt: parsed.playedAt ?? toIso(current.get("playedAt")),
       notes: parsed.notes !== undefined ? parsed.notes : current.get("notes") ?? undefined,
       resultType: effectiveResultType,
       cooperativeOutcome: effectiveCooperativeOutcome,
