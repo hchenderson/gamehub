@@ -7,7 +7,7 @@ import type { PlaySession } from "@/services/play-session-service";
 
 export function PlayRow({ session, game, href, canEdit = false, showHousehold = false }: {
   session: PlaySession;
-  game?: { name: string; boxColor: string; imageUrl?: string };
+  game?: { name: string; boxColor: string; lettering?: string; imageUrl?: string };
   href?: string;
   canEdit?: boolean;
   showHousehold?: boolean;

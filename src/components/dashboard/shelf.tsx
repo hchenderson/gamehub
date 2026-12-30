@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { boxColors } from "@/lib/box-color";
+import { letteringStyle } from "@/lib/lettering";
 
-export interface ShelfGame { id: string; name: string; boxColor: string; maxTime: number; plays: number; href?: string }
+export interface ShelfGame { id: string; name: string; boxColor: string; lettering?: string; maxTime: number; plays: number; href?: string }
 
 /** The collection as box spines: thicker means played more, taller means a longer game. */
 export function Shelf({ games }: { games: ShelfGame[] }) {
@@ -10,8 +11,9 @@ export function Shelf({ games }: { games: ShelfGame[] }) {
       <ul className="flex w-full min-w-max items-end gap-[3px] border-b-[10px] border-[#8a6237] px-2 pt-2 dark:border-[#6b4a2b]">
         {games.map((game) => {
           const { background, ink } = boxColors(game.boxColor, game.name);
+          const { scale, ...lettering } = letteringStyle(game.lettering);
           const height = 132 + Math.min(game.maxTime, 180) * 0.4;
-          const spine = <span className="block truncate font-headline text-[13px] font-bold" style={{ writingMode: "vertical-rl", lineHeight: 1.15, maxHeight: height - 24 }}>{game.name}</span>;
+          const spine = <span className="block truncate" style={{ ...lettering, fontSize: 13 * scale, writingMode: "vertical-rl", lineHeight: 1.15, maxHeight: height - 24 }}>{game.name}</span>;
           const width = 26 + Math.min(game.plays, 12) * 4;
           const style = { backgroundColor: background, color: ink, height };
           const className = "flex items-start justify-center overflow-hidden rounded-t-[3px] py-3 shadow-[inset_-3px_0_0_rgb(0_0_0/0.16),inset_1px_0_0_rgb(255_255_255/0.2)]";

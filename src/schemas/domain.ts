@@ -1,3 +1,4 @@
+import { LETTERING_IDS } from "@/lib/lettering";
 import { z } from "zod";
 
 const trimmedText = (label: string, max: number) =>
@@ -24,6 +25,7 @@ export const gameInputSchema = z
     name: trimmedText("Game name", 120),
     gameMechanic: trimmedText("Game mechanic", 120),
     boxColor: z.string().trim().max(60, "Box color is too long").default(""),
+    lettering: z.enum(LETTERING_IDS).default("bold"),
     minPlayers: z.coerce.number().int().min(1).max(100),
     maxPlayers: z.coerce.number().int().min(1).max(100),
     minTime: z.coerce.number().int().min(1).max(10_080),

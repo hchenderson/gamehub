@@ -23,6 +23,7 @@ const GAMES: Array<[string, string, string, number, number, number, number, bool
   ["Hollow Crown", "Hidden roles", "Dark green", 5, 8, 30, 60], ["Marble Run", "Dexterity", "White", 2, 8, 15, 20],
   ["Vesper", "Abstract", "Navy blue", 2, 2, 20, 30], ["Beet Street", "Auction", "Pink", 3, 5, 45, 60],
 ];
+const LETTERING: Record<string, string> = { "Tin Rail": "western", "Regent's Gambit": "classic", "Pocket Orchard": "playful", "Deep Signal": "space", Papermill: "typewriter", Skylark: "handwritten", "Hollow Crown": "fantasy", Quarry: "tall" };
 const PLAYERS: Array<[string, string]> = [[OWNER, "Robin"], ["guest_ada", "Ada"], ["guest_theo", "Theo"], ["guest_june", "June"], ["guest_marcus", "Marcus"], ["guest_priya", "Priya"]];
 
 async function main() {
@@ -37,7 +38,7 @@ async function main() {
   batch.set(db.collection("users").doc(OWNER).collection("memberships").doc(home.id), { householdId: home.id, householdName: "Demo Household", role: "owner", joinedAt: at });
   PLAYERS.forEach(([id, displayName]) => batch.set(home.collection("players").doc(id), { displayName, normalizedName: displayName.toLowerCase(), linkedUserId: id === OWNER ? OWNER : null, status: "active", createdAt: at, updatedAt: at }));
   GAMES.forEach(([name, gameMechanic, boxColor, minPlayers, maxPlayers, minTime, maxTime, isFavorite = false], index) => batch.set(home.collection("games").doc(`game-${index}`), {
-    name, normalizedName: name.toLowerCase(), gameMechanic, boxColor, minPlayers, maxPlayers, minTime, maxTime, isFavorite,
+    name, normalizedName: name.toLowerCase(), gameMechanic, boxColor, lettering: LETTERING[name] ?? "bold", minPlayers, maxPlayers, minTime, maxTime, isFavorite,
     description: "", categories: [], tags: [], ownershipScope: index === 16 ? "personal" : "household", ownerUserId: index === 16 ? OWNER : null, ownerDisplayName: index === 16 ? "Robin" : null,
     collectionStatus: index === 17 ? "wishlist" : "owned", availability: "available", kind: "base", parentGameId: null, imageUrl: "", bggId: "", yearPublished: null, activeLoanId: null, loanedTo: null, loanDueAt: null, createdAt: at, archivedAt: null,
   }));

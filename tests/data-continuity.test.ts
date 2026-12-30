@@ -172,3 +172,14 @@ describe("correcting a play whose tournament was removed", () => {
     expect([saved.get("tournamentId"), saved.get("playTime")]).toEqual(["cup", 50]);
   });
 });
+
+describe("choosing the lettering on a box", () => {
+  it("saves a style without touching the rest of the game", async () => {
+    const reference = household().collection("games").doc("game-1");
+    await reference.update({ gameMechanic: "Drafting", boxColor: "Blue", minPlayers: 2, maxPlayers: 4, minTime: 30, maxTime: 45 });
+    await updateGame("game-1", { lettering: "western" });
+    expect((await reference.get()).data()).toMatchObject({ name: "Azul", boxColor: "Blue", lettering: "western" });
+    await updateGame("game-1", { boxColor: "Red" });
+    expect((await reference.get()).get("lettering")).toBe("western");
+  });
+});

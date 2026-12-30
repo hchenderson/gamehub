@@ -10,6 +10,7 @@ import { PlayDate } from "@/components/play-date";
 import { EditPlayLink } from "@/components/play/edit-play-link";
 import { ScoreSheet } from "@/components/play/score-sheet";
 import { Button } from "@/components/ui/button";
+import { letteringStyle } from "@/lib/lettering";
 import { resultHeadline, standings } from "@/lib/calculations/plays";
 import { getGameLoansByGameId } from "@/services/game-loan-service";
 import { getGameById, getGames } from "@/services/game-service";
@@ -22,6 +23,7 @@ export default async function GameDetailsPage({ params }: { params: Promise<{ id
   const [game, games, sessions, loans] = await Promise.all([getGameById(id), getGames(), getPlaySessionsByGameId(id), getGameLoansByGameId(id)]);
   if (!game) notFound();
 
+  const { scale, ...titleStyle } = letteringStyle(game.lettering);
   const ranking = standings(sessions);
   const averageTime = sessions.length ? Math.round(sessions.reduce((total, session) => total + session.playTime, 0) / sessions.length) : null;
   const facts: Array<[string, string]> = [
@@ -40,7 +42,7 @@ export default async function GameDetailsPage({ params }: { params: Promise<{ id
         <div className="mt-3 grid grid-cols-1 gap-6 sm:grid-cols-[12rem_1fr] md:gap-10 lg:grid-cols-[15rem_1fr]">
           <GameBox game={game} className="max-w-[11rem] sm:max-w-none" />
           <div className="min-w-0">
-            <h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">{game.name}{game.isFavorite && <Star aria-label="Favorite" className="ml-3 inline h-7 w-7 fill-gold text-gold" />}</h1>
+            <h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl"><span style={{ ...titleStyle, fontSize: `${scale}em` }}>{game.name}</span>{game.isFavorite && <Star aria-label="Favorite" className="ml-3 inline h-7 w-7 fill-gold text-gold" />}</h1>
             <p className="mt-2 text-lg text-muted-foreground">{[game.gameMechanic, ...game.categories].filter(Boolean).join(", ")}</p>
             {game.description && <p className="mt-4 line-clamp-6 max-w-prose whitespace-pre-line">{game.description}</p>}
             <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">{facts.map(([label, value]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="font-headline text-lg font-bold">{value}</dd></div>)}</dl>

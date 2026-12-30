@@ -94,7 +94,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         {shelf.length > 0 && <section aria-labelledby="shelf">
           <div className="flex items-baseline justify-between"><h2 id="shelf" className="text-xl font-bold">{scope === "personal" ? "Shelves you play from" : "Your shelf"}</h2><Link href="/games" className="text-sm font-medium text-primary hover:underline">All games</Link></div>
           <p className="mb-3 mt-1 text-sm text-muted-foreground">Thicker boxes have been played more. Taller ones take longer.</p>
-          <Shelf games={shelf.map((game) => ({ id: game.id, name: game.name, boxColor: game.boxColor, maxTime: game.maxTime, plays: counts.get(game.id)?.plays ?? 0, href: gameHref(game.id) }))} />
+          <Shelf games={shelf.map((game) => ({ id: game.id, name: game.name, boxColor: game.boxColor, lettering: game.lettering, maxTime: game.maxTime, plays: counts.get(game.id)?.plays ?? 0, href: gameHref(game.id) }))} />
         </section>}
 
         {latest && <div className="grid grid-cols-1 gap-x-10 gap-y-12 lg:grid-cols-[1.25fr_1fr]">

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
+import { boxFontVariables } from '@/lib/box-fonts';
 import { cn } from '@/lib/utils';
 import { Toaster } from '@/components/ui/toaster';
 import { AppLayout } from '@/components/layout/app-layout';
@@ -27,7 +28,7 @@ export default function RootLayout({
         <meta name="theme-color" content="#133023" />
         <link rel="apple-touch-icon" href="/icon.png" />
       </head>
-      <body className={cn('min-h-screen bg-background font-body antialiased', bodyFont.variable, headlineFont.variable)} suppressHydrationWarning>
+      <body className={cn('min-h-screen bg-background font-body antialiased', bodyFont.variable, headlineFont.variable, boxFontVariables)} suppressHydrationWarning>
         <NetworkStatus />
         <WebVitals />
         <AppLayout>{children}</AppLayout>

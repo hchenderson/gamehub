@@ -1,5 +1,6 @@
 "use server";
 
+import { toLettering } from "@/lib/lettering";
 import { Timestamp } from "firebase-admin/firestore";
 import { requireHousehold, requireUser } from "@/server/auth";
 import { getAdminDb } from "@/lib/firebase/admin";
@@ -54,6 +55,7 @@ export async function getStatisticsData(options: StatisticsOptions = {}) {
       name: String(document.get("name") ?? "Unknown Game"),
       gameMechanic: String(document.get("gameMechanic") ?? ""),
       boxColor: String(document.get("boxColor") ?? ""),
+      lettering: toLettering(document.get("lettering")),
       minPlayers: Number(document.get("minPlayers") ?? 1), maxPlayers: Number(document.get("maxPlayers") ?? 1),
       minTime: Number(document.get("minTime") ?? 1), maxTime: Number(document.get("maxTime") ?? 1),
       isFavorite: document.get("isFavorite") === true,

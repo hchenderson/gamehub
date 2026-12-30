@@ -1,5 +1,6 @@
 "use server";
 
+import { toLettering } from "@/lib/lettering";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { revalidatePath } from "next/cache";
 import { gameInputSchema, type GameInput, type GameInputRequest } from "@/schemas/domain";
@@ -50,6 +51,7 @@ function fromFirestore(document: FirebaseFirestore.DocumentSnapshot, actorId: st
     maxTime: Number(data.maxTime ?? 1),
     isFavorite: data.isFavorite === true,
     boxColor: String(data.boxColor ?? ""),
+    lettering: toLettering(data.lettering),
     description: String(data.description ?? ""),
     categories: Array.isArray(data.categories) ? data.categories.map(String) : [],
     tags: Array.isArray(data.tags) ? data.tags.map(String) : [],
