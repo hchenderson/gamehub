@@ -2,13 +2,13 @@
 
 import { errorText } from "@/lib/utils";
 import { useEffect, useState } from "react";
+import { FirebaseError } from "firebase/app";
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
-  getRedirectResult,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithRedirect,
+  signInWithPopup,
   updateProfile,
 } from "firebase/auth";
 import { getClientAuth } from "@/lib/firebase/client";
@@ -33,6 +33,14 @@ async function finishSession(idToken: string) {
   window.location.assign(destination);
 }
 
+/** The message for a failed Google sign-in, or nothing when the person closed the window themselves. */
+function googleSignInError(caught: unknown) {
+  const code = caught instanceof FirebaseError ? caught.code : "";
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "";
+  if (code === "auth/popup-blocked") return "Your browser blocked the Google window. Allow pop-ups for this site, then try again.";
+  return errorText(caught, "Unable to sign in with Google.");
+}
+
 export function LoginForm() {
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [displayName, setDisplayName] = useState("");
@@ -41,16 +49,17 @@ export function LoginForm() {
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [status, setStatus] = useState("");
+  const [googleReady, setGoogleReady] = useState(false);
 
   useEffect(() => {
     let active = true;
-    getRedirectResult(getClientAuth())
-      .then(async (credential) => {
-        if (active && credential) await finishSession(await credential.user.getIdToken(true));
-      })
+    // Load Firebase before the button can be tapped: iPhones block a sign-in window that opens late.
+    const prepare = async () => getClientAuth().authStateReady();
+    prepare()
       .catch((caught: unknown) => {
-        if (active) setError(errorText(caught, "Unable to finish Google sign-in."));
-      });
+        if (active) setError(errorText(caught, "Unable to prepare sign-in."));
+      })
+      .finally(() => { if (active) setGoogleReady(true); });
     return () => { active = false; };
   }, []);
 
@@ -78,10 +87,16 @@ export function LoginForm() {
   const google = async () => {
     setPending(true);
     setError("");
+    setStatus("");
     try {
-      await signInWithRedirect(getClientAuth(), new GoogleAuthProvider());
+      // A window, not signInWithRedirect: browsers discard the redirect's result because
+      // authDomain is a different site from this app, which returns people here signed out.
+      const credential = await signInWithPopup(getClientAuth(), new GoogleAuthProvider());
+      await finishSession(await credential.user.getIdToken(true));
     } catch (caught) {
-      setError(errorText(caught, "Unable to sign in with Google."));
+      const message = googleSignInError(caught);
+      if (message) setError(message);
+    } finally {
       setPending(false);
     }
   };
@@ -135,7 +150,7 @@ export function LoginForm() {
           </Button>
         </form>
         {mode === "signin" && <Button className="w-full" type="button" variant="link" onClick={resetPassword} disabled={pending}>Forgot your password?</Button>}
-        <Button className="w-full" variant="outline" onClick={google} disabled={pending}>Continue with Google</Button>
+        <Button className="w-full" variant="outline" onClick={google} disabled={pending || !googleReady}>Continue with Google</Button>
         <Button className="w-full" variant="link" onClick={() => setMode(mode === "signin" ? "signup" : "signin")}>
           {mode === "signin" ? "Need an account? Sign up" : "Already have an account? Sign in"}
         </Button>

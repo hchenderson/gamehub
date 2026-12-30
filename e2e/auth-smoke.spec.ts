@@ -32,3 +32,11 @@ test("machine API routes return JSON auth failures instead of login redirects", 
   expect(response.status()).toBe(401);
   await expect(response.json()).resolves.toEqual({ error: "Unauthorized" });
 });
+
+test("Google sign-in opens in its own window and leaves the login page in place", async ({ page }) => {
+  await page.goto("/login");
+  const opened = page.waitForEvent("popup");
+  await page.getByRole("button", { name: "Continue with Google" }).click();
+  await opened;
+  await expect(page).toHaveURL(/\/login$/);
+});
