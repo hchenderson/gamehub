@@ -1,152 +1,127 @@
-
-
-import { Header } from '@/components/header';
-import { StatCard } from '@/components/dashboard/stat-card';
-import { PlaysOverTimeChart } from '@/components/dashboard/plays-over-time-chart';
-import { Leaderboard } from '@/components/dashboard/leaderboard';
-import { RecentPlays } from '@/components/dashboard/recent-plays';
-import { BookOpen, Trophy, Users, History } from 'lucide-react';
-import { format } from 'date-fns';
-import Link from 'next/link';
-import { Button } from '@/components/ui/button';
-import { getStatisticsData } from '@/services/statistics-service';
+import Link from "next/link";
+import { Header } from "@/components/header";
+import { Shelf } from "@/components/dashboard/shelf";
+import { GameBox } from "@/components/games/game-box";
+import { Meeple } from "@/components/meeple";
+import { PlayDate } from "@/components/play-date";
+import { PlayRow } from "@/components/play/play-row";
+import { ScoreSheet } from "@/components/play/score-sheet";
+import { Button } from "@/components/ui/button";
+import { playsByGame, playsByMonth, resultHeadline, standings } from "@/lib/calculations/plays";
+import { cn } from "@/lib/utils";
+import { getStatisticsData } from "@/services/statistics-service";
 
 export const revalidate = 0;
 
-function safelyGetDate(playedAt: string): Date {
-    const date = new Date(playedAt);
-    if (Number.isNaN(date.getTime())) throw new Error("A play session contains an invalid date.");
-    return date;
+const RANGES = [["", "All time"], ["365", "Past year"], ["90", "90 days"], ["30", "30 days"]] as const;
+
+function Choice({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
+  return <Link href={href} aria-current={active ? "true" : undefined} className={cn("flex min-h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground", active && "bg-card text-foreground shadow-sm")}>{children}</Link>;
 }
-
-
-async function getDashboardStats(scope: "household" | "personal", days: number) {
-  const { games, sessions, wins, winRate, streak, householdCount } = await getStatisticsData({ scope, days });
-
-  const totalGames = games.length;
-  const totalSessions = sessions.length;
-
-  let mostPlayedGame = { name: 'N/A', plays: 0 };
-  if (sessions.length > 0) {
-    const playCounts = sessions.reduce((acc, session) => {
-      acc[session.gameId] = (acc[session.gameId] || 0) + 1;
-      return acc;
-    }, {} as Record<string, number>);
-
-    if (Object.keys(playCounts).length > 0) {
-      const mostPlayedId = Object.keys(playCounts).reduce((a, b) =>
-        playCounts[a] > playCounts[b] ? a : b
-      );
-      const mostPlayed = games.find((g) => g.id === mostPlayedId);
-      
-      if (mostPlayed) {
-          mostPlayedGame = { name: mostPlayed.name, plays: playCounts[mostPlayedId] };
-      }
-    }
-  }
-
-  let mostWins = { name: 'N/A', wins: 0 };
-  if (sessions.length > 0) {
-     const winCounts = sessions.reduce((counts, session) => {
-       session.players.filter((player) => player.isWinner).forEach((player) => {
-         const key = player.userId ?? `${session.householdName ?? "household"}:${player.playerId}`;
-         const entry = counts.get(key) ?? { name: player.name, wins: 0 };
-         entry.wins += 1;
-         counts.set(key, entry);
-       });
-       return counts;
-     }, new Map<string, { name: string; wins: number }>());
-
-     if (winCounts.size > 0) {
-        mostWins = [...winCounts.values()].sort((left, right) => right.wins - left.wins || left.name.localeCompare(right.name))[0]!;
-     }
-  }
-
-  const playsByMonth = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date();
-    d.setMonth(d.getMonth() - i);
-    return { month: format(d, 'MMMM'), plays: 0 };
-  }).reverse();
-
-  const playsByMonthMap = new Map(playsByMonth.map(m => [m.month, m]));
-
-  sessions.forEach(session => {
-    const playedAtDate = safelyGetDate(session.playedAt);
-    const month = format(playedAtDate, 'MMMM');
-    if (playsByMonthMap.has(month)) {
-      const current = playsByMonthMap.get(month)!;
-      playsByMonthMap.set(month, { ...current, plays: current.plays + 1 });
-    }
-  });
-
-  const chartData = Array.from(playsByMonthMap.values());
-
-
-  return {
-    totalGames,
-    totalSessions,
-    mostPlayedGame,
-    mostWins,
-    games,
-    sessions,
-    chartData,
-    wins,
-    winRate,
-    streak,
-    householdCount,
-  };
-}
-
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ scope?: string; days?: string }> }) {
   const query = await searchParams;
   const scope = query.scope === "personal" ? "personal" : "household";
-  const days = [30, 90, 180, 365].includes(Number(query.days)) ? Number(query.days) : 180;
-  const { totalGames, totalSessions, mostPlayedGame, mostWins, games, sessions, chartData, wins, winRate, streak, householdCount } = await getDashboardStats(scope, days);
+  const range = RANGES.some(([value]) => value === query.days) ? query.days! : "";
+  const { games, sessions, wins, winRate, streak } = await getStatisticsData({ scope, ...(range ? { days: Number(range) } : {}) });
+
+  const link = (nextScope: string, nextRange: string) => {
+    const parameters = new URLSearchParams({ ...(nextScope === "personal" ? { scope: "personal" } : {}), ...(nextRange ? { days: nextRange } : {}) });
+    return parameters.size ? `/?${parameters}` : "/";
+  };
+  const gamesById = new Map(games.map((game) => [game.id, game]));
+  const counts = playsByGame(sessions);
+  const gameHref = (id: string) => scope === "household" ? `/games/${id}` : undefined;
+  const latest = sessions[0];
+  const latestGame = latest && gamesById.get(latest.gameId);
+  const ranking = standings(sessions).slice(0, 6);
+  const mostWins = Math.max(1, ...ranking.map((row) => row.wins));
+  const months = playsByMonth(sessions, 12);
+  const busiest = Math.max(1, ...months.map((month) => month.plays));
+  const owned = games.filter((game) => game.collectionStatus !== "wishlist");
+  const shelf = [...owned].sort((a, b) => (counts.get(b.id)?.plays ?? 0) - (counts.get(a.id)?.plays ?? 0) || a.name.localeCompare(b.name));
+  const waiting = owned.filter((game) => game.kind === "base" && game.availability === "available")
+    .sort((a, b) => (counts.get(a.id)?.lastPlayedAt ?? "").localeCompare(counts.get(b.id)?.lastPlayedAt ?? "") || a.name.localeCompare(b.name)).slice(0, 4);
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
-      <Header title="Dashboard" />
-      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3"><div><p className="font-medium">{scope === "personal" ? `Private personal view across ${householdCount} household${householdCount === 1 ? "" : "s"}` : "Shared household view"}</p><p className="text-sm text-muted-foreground">Statistics include the last {days} days. Personal results are only visible to you.</p></div><div className="flex flex-wrap gap-2"><Button size="sm" variant={scope === "household" ? "default" : "outline"} asChild><Link href={`/?scope=household&days=${days}`}>Household</Link></Button><Button size="sm" variant={scope === "personal" ? "default" : "outline"} asChild><Link href={`/?scope=personal&days=${days}`}>My stats</Link></Button>{[30, 90, 180, 365].map((value) => <Button key={value} size="sm" variant={days === value ? "secondary" : "ghost"} asChild><Link href={`/?scope=${scope}&days=${value}`}>{value}d</Link></Button>)}</div></div>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <StatCard
-            title="Games in Collection"
-            value={totalGames.toString()}
-            icon={BookOpen}
-          />
-          <StatCard
-            title={scope === "personal" ? "My Wins" : "Total Sessions"}
-            value={String(scope === "personal" ? wins : totalSessions)}
-            icon={Users}
-            description={scope === "personal" ? `${winRate}% win rate · ${streak}-day streak` : undefined}
-          />
-          <StatCard
-            title="Most Wins"
-            value={mostWins.name}
-            icon={Trophy}
-            description={`${mostWins.wins} wins`}
-            valueClassName="text-lg"
-          />
-           <StatCard
-            title="Most Played Game"
-            value={mostPlayedGame.name}
-            icon={History}
-            description={`${mostPlayedGame.plays} plays`}
-            valueClassName="text-lg"
-          />
-        </div>
+    <div className="flex w-full flex-col">
+      <Header
+        title={scope === "personal" ? "Your table" : "The table"}
+        description={scope === "personal"
+          ? `${sessions.length} plays, ${wins} wins, ${winRate}% win rate${streak > 1 ? `, ${streak} days in a row` : ""}`
+          : `${owned.length} games, ${sessions.length} plays${range ? " in this period" : ""}`}
+      >
+        <nav aria-label="Whose plays" className="flex rounded-lg bg-muted p-1">
+          <Choice href={link("household", range)} active={scope === "household"}>Household</Choice>
+          <Choice href={link("personal", range)} active={scope === "personal"}>Just me</Choice>
+        </nav>
+        <nav aria-label="Time period" className="flex rounded-lg bg-muted p-1">
+          {RANGES.map(([value, label]) => <Choice key={value} href={link(scope, value)} active={range === value}>{label}</Choice>)}
+        </nav>
+      </Header>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-8 lg:grid-cols-7">
-            <div className="lg:col-span-4">
-                <PlaysOverTimeChart data={chartData} />
+      <main className="space-y-12 px-4 py-4 md:px-8 md:py-6">
+        {latest ? <div className="grid grid-cols-1 gap-x-10 gap-y-12 lg:grid-cols-[1.25fr_1fr]">
+          <section aria-labelledby="latest" className="rounded-xl bg-card p-5 md:p-7">
+            <div className="flex gap-5">
+              <GameBox game={latestGame ?? { name: latest.gameNameSnapshot, boxColor: "" }} className="w-24 shrink-0 self-start md:w-32" />
+              <div className="min-w-0">
+                <p className="text-sm text-muted-foreground"><PlayDate iso={latest.playedAt} variant="long" /></p>
+                <h2 id="latest" className="mt-1 text-2xl font-extrabold leading-tight tracking-[-0.02em] md:text-3xl">{resultHeadline(latest, latestGame?.name ?? latest.gameNameSnapshot)}</h2>
+                <p className="mt-2 text-sm text-muted-foreground">{latest.playTime} minutes{latest.rounds.length > 0 ? `, ${latest.rounds.length} rounds` : ""}</p>
+                {latest.notes && <p className="mt-2 max-w-prose">{latest.notes}</p>}
+              </div>
             </div>
-            <div className="lg:col-span-3">
-                <Leaderboard games={games} sessions={sessions} />
-            </div>
-        </div>
+            <ScoreSheet session={latest} className="mt-5 border-t" />
+          </section>
 
-        <RecentPlays games={games} sessions={sessions} canEdit={scope === "household"} />
+          <section aria-labelledby="standings">
+            <div className="flex items-baseline justify-between"><h2 id="standings" className="text-xl font-bold">Most wins</h2><Link href="/players" className="text-sm font-medium text-primary hover:underline">All players</Link></div>
+            <ol className="mt-3 space-y-3">{ranking.map((row) => <li key={row.key} className="flex items-center gap-3">
+              <Meeple id={row.playerId} />
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline justify-between gap-3"><span className="truncate font-medium">{row.name}</span><span className="whitespace-nowrap text-sm text-muted-foreground"><strong className="font-headline text-base text-foreground tabular-nums">{row.wins}</strong> of {row.plays}</span></div>
+                <div aria-hidden className="mt-1 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-chart-1" style={{ width: `${(row.wins / mostWins) * 100}%` }} /></div>
+              </div>
+            </li>)}</ol>
+          </section>
+        </div> : <section className="rounded-xl bg-card p-8 md:p-12">
+          <h2 className="text-2xl font-bold">{range ? "No plays in this period" : "No plays recorded yet"}</h2>
+          <p className="mt-2 max-w-prose text-muted-foreground">{range ? "Choose a longer period, or log the game you just finished." : "Log your first game and the scores, standings and history will build from there."}</p>
+          <Button asChild className="mt-5"><Link href="/log-play">Log a play</Link></Button>
+        </section>}
+
+        {shelf.length > 0 && <section aria-labelledby="shelf">
+          <div className="flex items-baseline justify-between"><h2 id="shelf" className="text-xl font-bold">{scope === "personal" ? "Shelves you play from" : "Your shelf"}</h2><Link href="/games" className="text-sm font-medium text-primary hover:underline">All games</Link></div>
+          <p className="mb-3 mt-1 text-sm text-muted-foreground">Thicker boxes have been played more. Taller ones take longer.</p>
+          <Shelf games={shelf.map((game) => ({ id: game.id, name: game.name, boxColor: game.boxColor, maxTime: game.maxTime, plays: counts.get(game.id)?.plays ?? 0, href: gameHref(game.id) }))} />
+        </section>}
+
+        {latest && <div className="grid grid-cols-1 gap-x-10 gap-y-12 lg:grid-cols-[1.25fr_1fr]">
+          <section aria-labelledby="recent">
+            <h2 id="recent" className="text-xl font-bold">Before that</h2>
+            {sessions.length > 1
+              ? <ul className="mt-1 divide-y">{sessions.slice(1, 7).map((session) => <PlayRow key={session.id} session={session} game={gamesById.get(session.gameId)} href={gameHref(session.gameId)} canEdit={scope === "household"} showHousehold={scope === "personal"} />)}</ul>
+              : <p className="mt-2 text-muted-foreground">Earlier plays will appear here.</p>}
+          </section>
+          <div className="space-y-12">
+            <section aria-labelledby="months">
+              <h2 id="months" className="text-xl font-bold">Plays by month</h2>
+              <ol className="mt-4 flex h-40 items-end gap-1.5">{months.map((month) => <li key={month.key} className="flex h-full flex-1 flex-col items-center justify-end gap-1 text-xs text-muted-foreground">
+                <span className="tabular-nums">{month.plays || <span className="sr-only">0</span>}</span>
+                <span aria-hidden className="w-full rounded-t-[3px] bg-chart-1" style={{ height: `${(month.plays / busiest) * 68}%`, minHeight: 2 }} />
+                <span><span aria-hidden>{month.label[0]}</span><span className="sr-only">{month.label}</span></span>
+              </li>)}</ol>
+            </section>
+            {scope === "household" && !range && waiting.length > 0 && <section aria-labelledby="waiting">
+              <h2 id="waiting" className="text-xl font-bold">Waiting the longest</h2>
+              <ul className="mt-3 grid grid-cols-4 gap-3">{waiting.map((game) => {
+                const last = counts.get(game.id)?.lastPlayedAt;
+                return <li key={game.id}><Link href={`/games/${game.id}`} aria-label={game.name} className="block"><GameBox game={game} /></Link><p className="mt-1.5 text-xs text-muted-foreground">{last ? <PlayDate iso={last} /> : "Never played"}</p></li>;
+              })}</ul>
+            </section>}
+          </div>
+        </div>}
       </main>
     </div>
   );

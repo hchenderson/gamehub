@@ -6,5 +6,5 @@ export const dynamic = "force-dynamic";
 
 export default async function GameNightsPage() {
   const data = await getGameNightHubData();
-  return <div className="flex min-h-screen w-full flex-col"><Header title="Game Nights" /><main className="p-4 md:p-6"><GameNightHub {...data} /></main></div>;
+  return <div className="flex w-full flex-col"><Header title="Game nights" /><main className="p-4 md:px-8 md:py-6"><GameNightHub {...data} /></main></div>;
 }

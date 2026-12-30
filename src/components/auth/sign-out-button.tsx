@@ -11,7 +11,7 @@ export function SignOutButton() {
   return (
     <Button
       variant="ghost"
-      className="w-full justify-start"
+      className="w-full justify-start text-rail-foreground hover:bg-rail-accent hover:text-white"
       onClick={async () => {
         await fetch("/api/auth/session", { method: "DELETE" });
         await signOut(getClientAuth()).catch(() => undefined);
@@ -19,7 +19,7 @@ export function SignOutButton() {
         router.refresh();
       }}
     >
-      <LogOut className="mr-2 h-4 w-4" /> Sign out
+      <LogOut className="h-4 w-4" /> Sign out
     </Button>
   );
 }

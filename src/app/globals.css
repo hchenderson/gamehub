@@ -4,79 +4,72 @@
 
 @layer base {
   :root {
-    --background: 216 25% 95%;
-    --foreground: 222 84% 5%;
+    color-scheme: light;
+    --background: 140 16% 95%;
+    --foreground: 156 30% 11%;
     --card: 0 0% 100%;
-    --card-foreground: 222 84% 5%;
+    --card-foreground: 156 30% 11%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 84% 5%;
-    --primary: 185 25% 42%;
+    --popover-foreground: 156 30% 11%;
+    --primary: 156 55% 25%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 40 59% 57%;
-    --accent-foreground: 24 9.8% 10%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 185 25% 42%;
-    --radius: 0.5rem;
-    --chart-1: 185 25% 42%;
-    --chart-2: 40 59% 57%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 75% 60%;
-    --chart-5: 340 80% 65%;
-
-    --sidebar-background: 220 15% 15%;
-    --sidebar-foreground: 210 20% 85%;
-    --sidebar-primary: 220 9% 56%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 220 15% 25%;
-    --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 220 15% 20%;
-    --sidebar-ring: 220 9% 56%;
+    --secondary: 145 18% 89%;
+    --secondary-foreground: 156 32% 16%;
+    --muted: 145 16% 91%;
+    --muted-foreground: 156 9% 36%;
+    --accent: 145 20% 87%;
+    --accent-foreground: 156 32% 13%;
+    --gold: 43 92% 56%;
+    --gold-foreground: 156 40% 10%;
+    --destructive: 6 64% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 148 13% 83%;
+    --input: 150 10% 60%;
+    --ring: 156 55% 30%;
+    --radius: 0.625rem;
+    --chart-1: 156 55% 30%;
+    --chart-2: 43 92% 50%;
+    --chart-3: 6 64% 52%;
+    --chart-4: 212 55% 45%;
+    --chart-5: 280 30% 48%;
+    --rail: 156 44% 13%;
+    --rail-foreground: 140 18% 84%;
+    --rail-accent: 156 34% 20%;
   }
 
-  .dark {
-    --background: 222 84% 4.9%;
-    --foreground: 210 40% 98%;
-    --card: 222 84% 4.9%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222 84% 4.9%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 185 25% 52%;
-    --primary-foreground: 0 0% 100%;
-    --secondary: 217.2 32.6% 17.5%;
-    --secondary-foreground: 210 40% 98%;
-    --muted: 217.2 32.6% 17.5%;
-    --muted-foreground: 215 20.2% 65.1%;
-    --accent: 40 59% 67%;
-    --accent-foreground: 24 9.8% 10%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217.2 32.6% 17.5%;
-    --input: 217.2 32.6% 17.5%;
-    --ring: 185 25% 52%;
-
-    --sidebar-background: 222 84% 4.9%;
-    --sidebar-foreground: 210 20% 85%;
-    --sidebar-primary: 210 40% 98%;
-    --sidebar-primary-foreground: 222 47.4% 11.2%;
-    --sidebar-accent: 217.2 32.6% 17.5%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-border: 217.2 32.6% 17.5%;
-    --sidebar-ring: 210 40% 98%;
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --background: 156 22% 8%;
+      --foreground: 140 18% 92%;
+      --card: 156 18% 12%;
+      --card-foreground: 140 18% 92%;
+      --popover: 156 18% 13%;
+      --popover-foreground: 140 18% 92%;
+      --primary: 152 42% 56%;
+      --primary-foreground: 156 45% 8%;
+      --secondary: 156 15% 19%;
+      --secondary-foreground: 140 18% 92%;
+      --muted: 156 14% 17%;
+      --muted-foreground: 146 9% 66%;
+      --accent: 156 15% 22%;
+      --accent-foreground: 140 18% 94%;
+      --destructive: 6 72% 64%;
+      --destructive-foreground: 156 45% 8%;
+      --border: 156 13% 22%;
+      --input: 152 9% 42%;
+      --ring: 152 42% 56%;
+      --chart-1: 152 42% 56%;
+      --rail: 156 32% 6%;
+      --rail-accent: 156 24% 15%;
+    }
   }
-}
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
+  * { @apply border-border; }
+  body { @apply bg-background text-foreground; }
+  h1, h2, h3 { @apply font-headline; text-wrap: balance; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 }

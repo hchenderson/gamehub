@@ -1,70 +1,63 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Gamepad2, Percent, Swords, Trophy } from "lucide-react";
-import { Header } from "@/components/header";
-import { StatCard } from "@/components/dashboard/stat-card";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { getGames } from "@/services/game-service";
+import { ArrowLeft } from "lucide-react";
+import { GameBox } from "@/components/games/game-box";
+import { Meeple } from "@/components/meeple";
+import { PlayRow } from "@/components/play/play-row";
+import { winRate } from "@/lib/calculations/plays";
 import { getPlayers } from "@/services/player-service";
-import { getPlaySessions } from "@/services/play-session-service";
+import { getStatisticsData } from "@/services/statistics-service";
 
 export const dynamic = "force-dynamic";
 
-interface PlayerProfilePageProps { params: Promise<{ name: string }> }
-
-export default async function PlayerProfilePage({ params }: PlayerProfilePageProps) {
+export default async function PlayerProfilePage({ params }: { params: Promise<{ name: string }> }) {
   const playerId = decodeURIComponent((await params).name);
-  const [sessions, games, players] = await Promise.all([getPlaySessions(), getGames(), getPlayers()]);
+  const [{ games, sessions: allSessions }, players] = await Promise.all([getStatisticsData(), getPlayers()]);
   const player = players.find((candidate) => candidate.id === playerId);
-  const playerSessions = sessions.filter((session) => session.players.some((entry) => entry.playerId === playerId));
-  if (!player && !playerSessions.length) notFound();
+  const sessions = allSessions.filter((session) => session.players.some((entry) => entry.playerId === playerId));
+  if (!player && !sessions.length) notFound();
 
-  const displayName = player?.displayName ?? playerSessions[0]!.players.find((entry) => entry.playerId === playerId)!.name;
-  const totalPlays = playerSessions.length;
-  const totalWins = playerSessions.filter((session) => session.players.some((entry) => entry.playerId === playerId && entry.isWinner)).length;
-  const opponentCounts = new Map<string, { name: string; encounters: number }>();
-  playerSessions.forEach((session) => session.players.forEach((entry) => {
-    if (entry.playerId === playerId) return;
-    const opponent = opponentCounts.get(entry.playerId) ?? { name: entry.name, encounters: 0 };
-    opponent.encounters += 1;
-    opponentCounts.set(entry.playerId, opponent);
-  }));
-  const nemesis = [...opponentCounts.values()].sort((a, b) => b.encounters - a.encounters)[0] ?? { name: "N/A", encounters: 0 };
-  const gamesMap = new Map(games.map((game) => [game.id, game.name]));
-  const gameStats = new Map<string, { gameId: string; name: string; plays: number; wins: number }>();
-  playerSessions.forEach((session) => {
-    const current = gameStats.get(session.gameId) ?? { gameId: session.gameId, name: gamesMap.get(session.gameId) ?? session.gameNameSnapshot, plays: 0, wins: 0 };
-    current.plays += 1;
-    if (session.players.some((entry) => entry.playerId === playerId && entry.isWinner)) current.wins += 1;
-    gameStats.set(session.gameId, current);
-  });
+  const won = (session: (typeof sessions)[number]) => session.players.some((entry) => entry.playerId === playerId && entry.isWinner);
+  const name = player?.displayName ?? sessions[0]!.players.find((entry) => entry.playerId === playerId)!.name;
+  const wins = sessions.filter(won).length;
+  const gamesById = new Map(games.map((game) => [game.id, game]));
+  const opponents = new Map<string, { name: string; count: number }>();
+  const byGame = new Map<string, { id: string; name: string; plays: number; wins: number }>();
+  for (const session of sessions) {
+    for (const entry of session.players) {
+      if (entry.playerId !== playerId) opponents.set(entry.playerId, { name: entry.name, count: (opponents.get(entry.playerId)?.count ?? 0) + 1 });
+    }
+    const row = byGame.get(session.gameId) ?? { id: session.gameId, name: gamesById.get(session.gameId)?.name ?? session.gameNameSnapshot, plays: 0, wins: 0 };
+    row.plays += 1;
+    if (won(session)) row.wins += 1;
+    byGame.set(session.gameId, row);
+  }
+  const opponent = [...opponents.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))[0];
+  const record = [...byGame.values()].sort((a, b) => b.wins - a.wins || b.plays - a.plays || a.name.localeCompare(b.name));
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
-      <Header title={displayName} />
-      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-          <StatCard title="Total Wins" value={String(totalWins)} icon={Trophy} />
-          <StatCard title="Total Plays" value={String(totalPlays)} icon={Gamepad2} />
-          <StatCard title="Win Rate" value={`${totalPlays ? Math.round((totalWins / totalPlays) * 100) : 0}%`} icon={Percent} />
-          <StatCard title="Nemesis" value={nemesis.name} icon={Swords} description={`${nemesis.encounters} encounters`} />
+    <main className="space-y-12 px-4 py-6 md:px-8 md:py-9">
+      <div>
+        <Link href="/players" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="h-4 w-4" />Players</Link>
+        <div className="mt-3 flex items-center gap-5">
+          <Meeple id={playerId} className="h-20 w-20 md:h-28 md:w-28" />
+          <div className="min-w-0"><h1 className="break-words text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">{name}</h1>{player?.nickname && <p className="text-lg text-muted-foreground">Also called {player.nickname}</p>}
+            <p className="mt-2 text-lg">{sessions.length ? <>Won <strong>{wins}</strong> of <strong>{sessions.length}</strong> plays, a {winRate(wins, sessions.length)}% win rate.{opponent && <> Most often up against <strong>{opponent.name}</strong>, {opponent.count} {opponent.count === 1 ? "time" : "times"}.</>}</> : "No plays logged yet."}</p>
+          </div>
         </div>
-        <Card>
-          <CardHeader><CardTitle>Game Performance</CardTitle><CardDescription>Performance recorded inside this household only.</CardDescription></CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader><TableRow><TableHead>Game</TableHead><TableHead className="text-center">Plays</TableHead><TableHead className="text-center">Wins</TableHead><TableHead className="text-right">Win Rate</TableHead></TableRow></TableHeader>
-              <TableBody>{[...gameStats.values()].sort((a, b) => b.plays - a.plays).map((stat) => (
-                <TableRow key={stat.gameId}>
-                  <TableCell className="font-medium"><Link href={`/games/${stat.gameId}`} className="hover:underline">{stat.name}</Link></TableCell>
-                  <TableCell className="text-center">{stat.plays}</TableCell><TableCell className="text-center">{stat.wins}</TableCell><TableCell className="text-right">{Math.round((stat.wins / stat.plays) * 100)}%</TableCell>
-                </TableRow>
-              ))}</TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      </main>
-    </div>
+      </div>
+      {sessions.length > 0 && <div className="grid grid-cols-1 gap-x-10 gap-y-12 lg:grid-cols-2">
+        <section aria-labelledby="by-game"><h2 id="by-game" className="text-xl font-bold">Best games</h2>
+          <ul className="mt-2 divide-y">{record.map((row) => <li key={row.id} className="flex items-center gap-4 py-3">
+            <GameBox game={gamesById.get(row.id) ?? { name: row.name, boxColor: "" }} className="w-11 rounded-[3px]" />
+            <div className="min-w-0 flex-1"><div className="flex items-baseline justify-between gap-3">{gamesById.has(row.id) ? <Link href={`/games/${row.id}`} className="truncate font-medium hover:underline">{row.name}</Link> : <span className="truncate font-medium">{row.name}</span>}<span className="whitespace-nowrap text-sm text-muted-foreground"><strong className="font-headline text-base text-foreground">{row.wins}</strong> of {row.plays}</span></div>
+              <div aria-hidden className="mt-1.5 h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-chart-1" style={{ width: `${winRate(row.wins, row.plays)}%` }} /></div></div>
+          </li>)}</ul>
+        </section>
+        <section aria-labelledby="recent"><h2 id="recent" className="text-xl font-bold">Recent plays</h2>
+          <ul className="mt-1 divide-y">{sessions.slice(0, 12).map((session) => <PlayRow key={session.id} session={session} game={gamesById.get(session.gameId)} href={`/games/${session.gameId}`} />)}</ul>
+        </section>
+      </div>}
+    </main>
   );
 }

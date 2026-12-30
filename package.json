@@ -16,6 +16,7 @@
     "test:rules": "firebase emulators:exec --only firestore \"vitest run --config vitest.rules.config.ts\"",
     "test:e2e": "playwright test",
     "check": "npm run typecheck && npm run lint && npm test && npm run build",
+    "demo:seed": "tsx scripts/seed-demo.ts",
     "migrate:legacy": "tsx scripts/migrate-legacy-firestore.ts",
     "migrate:v3": "tsx scripts/migrate-v3-upgrades.ts",
     "migrate:v4": "tsx scripts/migrate-v4-game-ownership.ts",

@@ -2,118 +2,102 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { Clock, House, PackageCheck, Palette, Search, Star, UserRound, Users } from "lucide-react";
+import { Search, SlidersHorizontal, Star } from "lucide-react";
 import type { Game } from "@/services/game-service";
 import { AddGameDialog } from "@/components/games/add-game-dialog";
-import { EditGameDialog } from "@/components/games/edit-game-dialog";
-import { GameMetadataDialog } from "@/components/games/game-metadata-dialog";
-import { LendingDialog } from "@/components/games/lending-dialog";
-import { Badge } from "@/components/ui/badge";
+import { GameBox } from "@/components/games/game-box";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 48;
+const PLAYER_COUNTS = [1, 2, 3, 4, 5, 6, 8];
+const TIMES = [30, 60, 90, 120];
+const START = { name: "", players: 0, minutes: 0, favorites: false, mechanic: "", boxColor: "", status: "all", availability: "all", sort: "name" };
+const selectClass = "h-11 w-full rounded-md border border-input bg-card px-3";
 
-function GameCard({ game, allGames }: { game: Game; allGames: Game[] }) {
-  return <Card className="flex flex-col overflow-hidden">
-    {game.imageUrl && <div role="img" aria-label={`${game.name} box art`} className="h-40 bg-cover bg-center" style={{ backgroundImage: `url(${JSON.stringify(game.imageUrl)})` }} />}
-    <CardHeader>
-      <div className="flex items-start justify-between gap-2"><CardTitle className="text-xl">{game.name}</CardTitle>{game.isFavorite && <Star aria-label="Favorite" className="h-5 w-5 shrink-0 fill-yellow-400 text-yellow-500" />}</div>
-      <CardDescription>{game.gameMechanic}</CardDescription>
-      <div className="flex flex-wrap gap-1">
-        <Badge variant={game.ownershipScope === "personal" ? "default" : "secondary"}>{game.ownershipScope === "personal" ? `Personal · ${game.ownerDisplayName ?? "Owner"}` : "Household"}</Badge>
-        <Badge variant="outline">{game.collectionStatus}</Badge>
-        <Badge variant={game.availability === "available" ? "secondary" : "outline"}>{game.availability}</Badge>
-        {game.kind === "expansion" && <Badge>Expansion</Badge>}
-      </div>
-    </CardHeader>
-    <CardContent className="flex-1 space-y-3 text-sm">
-      {game.ownershipScope === "personal" && <p className="rounded-md bg-muted p-2 text-muted-foreground">{game.ownerDisplayName ?? "The owner"}&apos;s linked player must join each play.</p>}
-      {game.activeLoanId && <p className="rounded-md bg-amber-50 p-2 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">Loaned to {game.loanedTo ?? "a borrower"}{game.loanDueAt ? ` · due ${new Date(game.loanDueAt).toLocaleDateString()}` : ""}</p>}
-      <p className="flex items-center gap-2"><Users className="h-4 w-4 text-muted-foreground" />{game.minPlayers}–{game.maxPlayers} players</p>
-      <p className="flex items-center gap-2"><Clock className="h-4 w-4 text-muted-foreground" />{game.minTime}–{game.maxTime} minutes</p>
-      <p className="flex items-center gap-2"><Palette className="h-4 w-4 text-muted-foreground" />{game.boxColor}</p>
-      <p className="flex items-center gap-2"><PackageCheck className="h-4 w-4 text-muted-foreground" />{game.yearPublished ?? "Year unknown"}</p>
-    </CardContent>
-    <CardFooter className="flex flex-wrap gap-2">
-      <Button variant="outline" size="sm" asChild><Link href={`/games/${game.id}`}>Details</Link></Button>
-      {game.canEdit && <><EditGameDialog game={game} /><GameMetadataDialog game={game} games={allGames} /></>}
-      <LendingDialog game={game} />
-    </CardFooter>
-  </Card>;
+const collectionNote = (game: Game) => game.activeLoanId ? `Lent to ${game.loanedTo ?? "someone"}`
+  : game.collectionStatus === "wishlist" ? "Wishlist"
+  : game.collectionStatus === "borrowed" ? "Borrowed"
+  : game.availability === "unavailable" ? "Unavailable"
+  : game.kind === "expansion" ? "Expansion" : "";
+
+function Chip({ active, onClick, children, label }: { active: boolean; onClick: () => void; children: React.ReactNode; label?: string }) {
+  return <button type="button" aria-pressed={active} aria-label={label} onClick={onClick} className={cn("flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-md border border-input bg-card px-3 text-sm font-medium transition-colors hover:border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", active && "border-primary bg-primary text-primary-foreground")}>{children}</button>;
 }
 
-function GameSection({ title, description, icon, games, allGames, page, setPage }: { title: string; description: string; icon: React.ReactNode; games: Game[]; allGames: Game[]; page: number; setPage: (page: number) => void }) {
-  const pageCount = Math.max(1, Math.ceil(games.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pageCount);
-  const visibleGames = games.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
-  return <section className="space-y-4" aria-label={title}>
-    <div className="flex items-start gap-3">
-      <div className="rounded-md bg-muted p-2">{icon}</div>
-      <div><h2 className="text-2xl font-semibold">{title} <span className="text-base font-normal text-muted-foreground">({games.length})</span></h2><p className="text-sm text-muted-foreground">{description}</p></div>
-    </div>
-    {!visibleGames.length
-      ? <div className="rounded-lg border border-dashed py-12 text-center text-sm text-muted-foreground">No games in this section match the current filters.</div>
-      : <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{visibleGames.map((game) => <GameCard key={game.id} game={game} allGames={allGames} />)}</div>}
-    {pageCount > 1 && <nav aria-label={`${title} pages`} className="flex items-center justify-center gap-3"><Button variant="outline" disabled={currentPage === 1} onClick={() => setPage(Math.max(1, currentPage - 1))}>Previous</Button><span className="text-sm text-muted-foreground">Page {currentPage} of {pageCount}</span><Button variant="outline" disabled={currentPage === pageCount} onClick={() => setPage(Math.min(pageCount, currentPage + 1))}>Next</Button></nav>}
+function GameGrid({ title, note, games }: { title?: string; note?: string; games: Game[] }) {
+  const [shown, setShown] = useState(PAGE_SIZE);
+  if (!games.length) return null;
+  return <section aria-label={title ?? "Games"}>
+    {title && <div className="mb-4"><h2 className="text-xl font-bold">{title}</h2>{note && <p className="text-sm text-muted-foreground">{note}</p>}</div>}
+    <ul className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-x-4 gap-y-6 md:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]">
+      {games.slice(0, shown).map((game) => {
+        const status = collectionNote(game);
+        return <li key={game.id}>
+          <Link href={`/games/${game.id}`} className="group block rounded-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring">
+            <GameBox game={game} details={game} className={cn("transition-transform group-hover:-translate-y-1", status && status !== "Expansion" && "opacity-60")} />
+            <span className={cn("mt-2 block font-medium leading-snug group-hover:underline", !game.imageUrl && "sr-only")}>{game.name}</span>
+            <span className="mt-1.5 line-clamp-2 block text-sm text-muted-foreground">{game.gameMechanic}</span>
+          </Link>
+          {(status || game.ownershipScope === "personal") && <p className="text-sm font-medium">{[status, game.ownershipScope === "personal" ? `${game.ownerDisplayName ?? "Owner"}'s copy` : ""].filter(Boolean).join(", ")}</p>}
+        </li>;
+      })}
+    </ul>
+    {games.length > shown && <Button variant="outline" className="mt-6" onClick={() => setShown(shown + PAGE_SIZE)}>Show more games</Button>}
   </section>;
 }
 
 export function GamesCatalog({ games: allGames }: { games: Game[] }) {
-  const [name, setName] = useState("");
-  const [mechanic, setMechanic] = useState("");
-  const [players, setPlayers] = useState("");
-  const [minutes, setMinutes] = useState("");
-  const [boxColor, setBoxColor] = useState("");
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [status, setStatus] = useState("all");
-  const [availability, setAvailability] = useState("all");
-  const [sort, setSort] = useState("name");
-  const [householdPage, setHouseholdPage] = useState(1);
-  const [personalPage, setPersonalPage] = useState(1);
+  const [filters, setFilters] = useState(START);
+  const [showMore, setShowMore] = useState(false);
+  const set = (change: Partial<typeof START>) => setFilters((current) => ({ ...current, ...change }));
+  const extraCount = [filters.mechanic, filters.boxColor, filters.status !== "all", filters.availability !== "all"].filter(Boolean).length;
+  const filtering = extraCount > 0 || Boolean(filters.name || filters.players || filters.minutes || filters.favorites);
 
   const games = useMemo(() => {
-    const playerCount = Number(players);
-    const duration = Number(minutes);
-    return allGames.filter((game) =>
-      (!name || game.name.toLocaleLowerCase().includes(name.toLocaleLowerCase()))
-      && (!mechanic || game.gameMechanic.toLocaleLowerCase().includes(mechanic.toLocaleLowerCase()))
-      && (!boxColor || game.boxColor.toLocaleLowerCase().includes(boxColor.toLocaleLowerCase()))
-      && (!players || (Number.isFinite(playerCount) && game.minPlayers <= playerCount && game.maxPlayers >= playerCount))
-      && (!minutes || (Number.isFinite(duration) && game.minTime <= duration && game.maxTime >= duration))
-      && (!favoritesOnly || game.isFavorite)
-      && (status === "all" || game.collectionStatus === status)
-      && (availability === "all" || game.availability === availability)
-    ).sort((left, right) => sort === "newest"
-      ? String(right.createdAt ?? "").localeCompare(String(left.createdAt ?? ""))
-      : sort === "players"
-        ? left.minPlayers - right.minPlayers || left.name.localeCompare(right.name)
-        : left.name.localeCompare(right.name));
-  }, [allGames, availability, boxColor, favoritesOnly, mechanic, minutes, name, players, sort, status]);
+    const has = (value: string, search: string) => value.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase());
+    return allGames.filter((game) => has(game.name, filters.name)
+      && has(game.gameMechanic, filters.mechanic)
+      && has(game.boxColor, filters.boxColor)
+      && (!filters.players || (game.minPlayers <= filters.players && game.maxPlayers >= filters.players))
+      && (!filters.minutes || game.minTime <= filters.minutes)
+      && (!filters.favorites || game.isFavorite)
+      && (filters.status === "all" || game.collectionStatus === filters.status)
+      && (filters.availability === "all" || game.availability === filters.availability),
+    ).sort((a, b) => (filters.sort === "newest" ? String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))
+      : filters.sort === "players" ? a.minPlayers - b.minPlayers
+      : filters.sort === "shortest" ? a.maxTime - b.maxTime : 0) || a.name.localeCompare(b.name));
+  }, [allGames, filters]);
 
-  const updateFilter = (update: () => void) => { update(); setHouseholdPage(1); setPersonalPage(1); };
+  if (!allGames.length) return <div className="rounded-xl bg-card p-8 md:p-12"><h2 className="text-2xl font-bold">Your shelf is empty</h2><p className="mb-5 mt-2 text-muted-foreground">Add the games you own to start logging plays.</p><AddGameDialog /></div>;
 
-  if (!allGames.length) return <div className="flex min-h-72 items-center justify-center rounded-lg border border-dashed"><div className="space-y-3 text-center"><h2 className="text-2xl font-bold">Your library is empty</h2><p className="text-sm text-muted-foreground">Add a household game or a personal game to get started.</p><AddGameDialog /></div></div>;
+  const personal = games.filter((game) => game.ownershipScope === "personal");
+  const household = games.filter((game) => game.ownershipScope !== "personal");
 
   return <div className="space-y-8">
-    <section aria-label="Game filters" className="grid gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="space-y-2"><Label htmlFor="game-name-filter">Name</Label><Input id="game-name-filter" value={name} onChange={(event) => updateFilter(() => setName(event.target.value))} placeholder="Search games" /></div>
-      <div className="space-y-2"><Label htmlFor="game-mechanic-filter">Mechanic</Label><Input id="game-mechanic-filter" value={mechanic} onChange={(event) => updateFilter(() => setMechanic(event.target.value))} placeholder="Deck building" /></div>
-      <div className="space-y-2"><Label htmlFor="game-color-filter">Box color</Label><Input id="game-color-filter" value={boxColor} onChange={(event) => updateFilter(() => setBoxColor(event.target.value))} placeholder="Blue" /></div>
-      <div className="space-y-2"><Label htmlFor="game-player-filter">Player count</Label><Input id="game-player-filter" type="number" min={1} value={players} onChange={(event) => updateFilter(() => setPlayers(event.target.value))} /></div>
-      <div className="space-y-2"><Label htmlFor="game-time-filter">Available minutes</Label><Input id="game-time-filter" type="number" min={1} value={minutes} onChange={(event) => updateFilter(() => setMinutes(event.target.value))} /></div>
-      <div className="space-y-2"><Label htmlFor="game-status-filter">Collection</Label><select id="game-status-filter" className="h-10 w-full rounded-md border bg-background px-3" value={status} onChange={(event) => updateFilter(() => setStatus(event.target.value))}><option value="all">All</option><option value="owned">Owned</option><option value="wishlist">Wishlist</option><option value="borrowed">Borrowed</option></select></div>
-      <div className="space-y-2"><Label htmlFor="game-availability-filter">Availability</Label><select id="game-availability-filter" className="h-10 w-full rounded-md border bg-background px-3" value={availability} onChange={(event) => updateFilter(() => setAvailability(event.target.value))}><option value="all">All</option><option value="available">Available</option><option value="loaned">Loaned</option><option value="unavailable">Unavailable</option></select></div>
-      <div className="space-y-2"><Label htmlFor="game-sort">Sort</Label><select id="game-sort" className="h-10 w-full rounded-md border bg-background px-3" value={sort} onChange={(event) => setSort(event.target.value)}><option value="name">Name</option><option value="newest">Newest</option><option value="players">Player count</option></select></div>
-      <div className="flex items-center gap-2"><Checkbox id="favorite-games" checked={favoritesOnly} onCheckedChange={(checked) => updateFilter(() => setFavoritesOnly(Boolean(checked)))} /><Label htmlFor="favorite-games">Favorites only</Label></div>
+    <section aria-label="Find a game" className="space-y-4">
+      <div className="flex gap-2">
+        <div className="relative flex-1"><Search aria-hidden className="absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" /><Input aria-label="Search games" type="search" value={filters.name} onChange={(event) => set({ name: event.target.value })} placeholder="Search games" className="h-12 bg-card pl-11 text-base" /></div>
+        <Button variant="outline" className="h-12 bg-card" aria-expanded={showMore} onClick={() => setShowMore(!showMore)}><SlidersHorizontal />Filters{extraCount > 0 && ` (${extraCount})`}</Button>
+      </div>
+      <div className="flex flex-wrap gap-x-6 gap-y-3">
+        <div role="group" aria-label="Number of players" className="flex flex-wrap items-center gap-1.5"><span className="mr-1 w-full text-sm text-muted-foreground sm:w-auto">Players</span>{PLAYER_COUNTS.map((count) => <Chip key={count} active={filters.players === count} label={`${count} ${count === 1 ? "player" : "players"}`} onClick={() => set({ players: filters.players === count ? 0 : count })}>{count}</Chip>)}</div>
+        <div role="group" aria-label="Time available" className="flex flex-wrap items-center gap-1.5"><span className="mr-1 w-full text-sm text-muted-foreground sm:w-auto">Minutes</span>{TIMES.map((minutes) => <Chip key={minutes} active={filters.minutes === minutes} label={`${minutes} minutes`} onClick={() => set({ minutes: filters.minutes === minutes ? 0 : minutes })}>{minutes}</Chip>)}</div>
+        <Chip active={filters.favorites} onClick={() => set({ favorites: !filters.favorites })}><Star aria-hidden className="h-4 w-4" />Favorites</Chip>
+      </div>
+      {showMore && <div className="grid gap-4 rounded-xl bg-muted p-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="space-y-1.5"><Label htmlFor="filter-mechanic">Mechanic</Label><Input id="filter-mechanic" className="h-11 bg-card" value={filters.mechanic} onChange={(event) => set({ mechanic: event.target.value })} /></div>
+        <div className="space-y-1.5"><Label htmlFor="filter-color">Box color</Label><Input id="filter-color" className="h-11 bg-card" value={filters.boxColor} onChange={(event) => set({ boxColor: event.target.value })} /></div>
+        <div className="space-y-1.5"><Label htmlFor="filter-status">Collection</Label><select id="filter-status" className={selectClass} value={filters.status} onChange={(event) => set({ status: event.target.value })}><option value="all">Everything</option><option value="owned">Owned</option><option value="wishlist">Wishlist</option><option value="borrowed">Borrowed</option></select></div>
+        <div className="space-y-1.5"><Label htmlFor="filter-availability">Availability</Label><select id="filter-availability" className={selectClass} value={filters.availability} onChange={(event) => set({ availability: event.target.value })}><option value="all">Any</option><option value="available">Available</option><option value="loaned">Lent out</option><option value="unavailable">Unavailable</option></select></div>
+        <div className="space-y-1.5"><Label htmlFor="filter-sort">Sort by</Label><select id="filter-sort" className={selectClass} value={filters.sort} onChange={(event) => set({ sort: event.target.value })}><option value="name">Name</option><option value="newest">Newest first</option><option value="players">Fewest players</option><option value="shortest">Shortest</option></select></div>
+      </div>}
+      {filtering && <p className="flex items-center gap-3 text-sm text-muted-foreground" role="status">{games.length} of {allGames.length} games<button type="button" className="font-medium text-primary hover:underline" onClick={() => setFilters(START)}>Clear all</button></p>}
     </section>
-
-    {!games.length ? <div className="py-16 text-center text-muted-foreground"><Search className="mx-auto mb-3 h-10 w-10" /><p>No games match those filters.</p></div> : <>
-      <GameSection title="Household games" description="Shared games that any member of this household can bring to a play." icon={<House className="h-5 w-5" />} games={games.filter((game) => game.ownershipScope === "household")} allGames={allGames} page={householdPage} setPage={setHouseholdPage} />
-      <GameSection title="Personal games" description="Visible to the household, but the owner must be a linked participant whenever the game is played." icon={<UserRound className="h-5 w-5" />} games={games.filter((game) => game.ownershipScope === "personal")} allGames={allGames} page={personalPage} setPage={setPersonalPage} />
-    </>}
+    {!games.length && <p className="rounded-xl bg-card p-8 text-muted-foreground">No games match. Try fewer filters.</p>}
+    <GameGrid title={personal.length ? "Household games" : undefined} games={household} />
+    <GameGrid title="Personal games" note="The owner has to be at the table when one of these is played." games={personal} />
   </div>;
 }

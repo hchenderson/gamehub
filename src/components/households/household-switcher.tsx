@@ -29,8 +29,8 @@ export function HouseholdSwitcher() {
   if (!households.length) return null;
 
   return (
-    <div className="px-2 pb-2 group-data-[collapsible=icon]:hidden">
-      <div className="mb-1 flex items-center gap-2 text-xs font-medium text-sidebar-foreground/70"><Home className="h-3.5 w-3.5" />Active household</div>
+    <div className="px-1">
+      <div className="mb-1 flex items-center gap-2 text-xs font-medium text-rail-foreground"><Home className="h-3.5 w-3.5" />Active household</div>
       <Select
         value={activeId ?? undefined}
         disabled={pending}
@@ -42,7 +42,7 @@ export function HouseholdSwitcher() {
           });
         }}
       >
-        <SelectTrigger className="h-9 bg-sidebar-accent"><SelectValue placeholder="Choose household" /></SelectTrigger>
+        <SelectTrigger className="h-9 border-white/15 bg-rail-accent text-white"><SelectValue placeholder="Choose household" /></SelectTrigger>
         <SelectContent>{households.map((household) => <SelectItem key={household.id} value={household.id}>{household.name}</SelectItem>)}</SelectContent>
       </Select>
     </div>

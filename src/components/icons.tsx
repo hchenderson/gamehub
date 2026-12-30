@@ -1,34 +1,11 @@
-import type { SVGProps } from 'react';
+import type { SVGProps } from "react";
 
+/** A die showing five, drawn in the table green and gold. */
 export function AppLogo(props: SVGProps<SVGSVGElement>) {
   return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...props}
-    >
-      <path
-        d="M12 2l4.24 4.24-1.41 1.41-2.83-2.83-2.83 2.83-1.41-1.41L12 2z"
-        fill="hsl(var(--primary))"
-      />
-      <path
-        d="M2 12l4.24-4.24 1.41 1.41-2.83 2.83 2.83 2.83-1.41 1.41L2 12z"
-        fill="hsl(var(--primary))"
-      />
-      <path
-        d="M22 12l-4.24 4.24-1.41-1.41 2.83-2.83-2.83-2.83 1.41-1.41L22 12z"
-        fill="hsl(var(--primary))"
-      />
-      <path
-        d="M12 22l-4.24-4.24 1.41-1.41 2.83 2.83 2.83-2.83 1.41 1.41L12 22z"
-        fill="hsl(var(--primary))"
-      />
-      <circle cx="12" cy="12" r="3" fill="hsl(var(--accent))" />
+    <svg viewBox="0 0 32 32" aria-hidden="true" {...props}>
+      <rect x="2" y="2" width="28" height="28" rx="7" fill="hsl(var(--gold))" />
+      {[[10, 10], [22, 10], [16, 16], [10, 22], [22, 22]].map(([cx, cy]) => <circle key={`${cx}-${cy}`} cx={cx} cy={cy} r="2.7" fill="#133023" />)}
     </svg>
   );
 }

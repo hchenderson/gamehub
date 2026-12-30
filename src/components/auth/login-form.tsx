@@ -105,7 +105,7 @@ export function LoginForm() {
   };
 
   return (
-    <Card className="w-full max-w-md">
+    <Card className="w-full max-w-md border-0 bg-transparent shadow-none">
       <CardHeader>
         <CardTitle>{mode === "signin" ? "Welcome back" : "Create your account"}</CardTitle>
         <CardDescription>Your account follows you across every household you join.</CardDescription>

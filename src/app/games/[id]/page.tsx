@@ -1,146 +1,82 @@
-
-
-import { getGameById } from '@/services/game-service';
-import { getPlaySessionsByGameId } from '@/services/play-session-service';
-import { Header } from '@/components/header';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table"
-import { Badge } from '@/components/ui/badge';
-import { Users, Clock, Palette, Star, Calendar, Trophy, Settings } from 'lucide-react';
-import { format } from 'date-fns';
-import { EditSessionDialog, type SerializablePlaySession } from '@/components/log-play/edit-session-dialog';
-import { getGameLoansByGameId } from '@/services/game-loan-service';
-import { LendingDialog } from '@/components/games/lending-dialog';
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ArrowLeft, Star } from "lucide-react";
+import { EditGameDialog } from "@/components/games/edit-game-dialog";
+import { GameBox, range } from "@/components/games/game-box";
+import { GameMetadataDialog } from "@/components/games/game-metadata-dialog";
+import { LendingDialog } from "@/components/games/lending-dialog";
+import { EditSessionDialog } from "@/components/log-play/edit-session-dialog";
+import { Meeple } from "@/components/meeple";
+import { PlayDate } from "@/components/play-date";
+import { ScoreSheet } from "@/components/play/score-sheet";
+import { Button } from "@/components/ui/button";
+import { resultHeadline, standings } from "@/lib/calculations/plays";
+import { getGameLoansByGameId } from "@/services/game-loan-service";
+import { getGameById, getGames } from "@/services/game-service";
+import { getPlaySessionsByGameId } from "@/services/play-session-service";
 
 export const revalidate = 0;
 
-interface GameDetailsPageProps {
-  params: Promise<{
-    id: string;
-  }>;
-}
-
-function safelyGetDate(playedAt: string): Date {
-    return new Date(playedAt);
-}
-
-export default async function GameDetailsPage({ params }: GameDetailsPageProps) {
+export default async function GameDetailsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [game, sessions, loans] = await Promise.all([
-    getGameById(id),
-    getPlaySessionsByGameId(id),
-    getGameLoansByGameId(id),
-  ]);
+  const [game, games, sessions, loans] = await Promise.all([getGameById(id), getGames(), getPlaySessionsByGameId(id), getGameLoansByGameId(id)]);
+  if (!game) notFound();
 
-  if (!game) {
-    return (
-      <div className="flex min-h-screen w-full flex-col">
-        <Header title="Game Not Found" />
-        <main className="flex flex-1 items-center justify-center">
-          <div className="text-center">
-            <h2 className="text-2xl font-bold">Oops!</h2>
-            <p className="text-muted-foreground">We couldn't find the game you were looking for.</p>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const ranking = standings(sessions);
+  const averageTime = sessions.length ? Math.round(sessions.reduce((total, session) => total + session.playTime, 0) / sessions.length) : null;
+  const facts: Array<[string, string]> = [
+    ["Players", range(game.minPlayers, game.maxPlayers)],
+    ["Minutes", range(game.minTime, game.maxTime)],
+    ...(averageTime ? [["Your average", `${averageTime} min`] as [string, string]] : []),
+    ...(game.yearPublished ? [["Published", String(game.yearPublished)] as [string, string]] : []),
+    ...(game.boxColor ? [["Box", game.boxColor] as [string, string]] : []),
+    ["Belongs to", game.ownershipScope === "personal" ? game.ownerDisplayName ?? "Its owner" : "Household"],
+  ];
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
-      <Header title={game.name} />
-      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
-        <Card>
-          <CardHeader>
-            <div className="flex items-start justify-between">
-                 <CardTitle className="text-3xl font-headline">{game.name}</CardTitle>
-                 {game.isFavorite && <Badge variant="secondary" className="text-yellow-500 border-yellow-500"><Star className="h-4 w-4 mr-1"/> Favorite</Badge>}
+    <main className="space-y-12 px-4 py-6 md:px-8 md:py-9">
+      <div>
+        <Link href="/games" className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"><ArrowLeft aria-hidden className="h-4 w-4" />Games</Link>
+        <div className="mt-3 grid grid-cols-1 gap-6 sm:grid-cols-[12rem_1fr] md:gap-10 lg:grid-cols-[15rem_1fr]">
+          <GameBox game={game} className="max-w-[11rem] sm:max-w-none" />
+          <div className="min-w-0">
+            <h1 className="text-4xl font-extrabold tracking-[-0.03em] md:text-5xl">{game.name}{game.isFavorite && <Star aria-label="Favorite" className="ml-3 inline h-7 w-7 fill-gold text-gold" />}</h1>
+            <p className="mt-2 text-lg text-muted-foreground">{[game.gameMechanic, ...game.categories].filter(Boolean).join(", ")}</p>
+            {game.description && <p className="mt-4 line-clamp-6 max-w-prose whitespace-pre-line">{game.description}</p>}
+            <dl className="mt-5 flex flex-wrap gap-x-8 gap-y-3">{facts.map(([label, value]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="font-headline text-lg font-bold">{value}</dd></div>)}</dl>
+            {game.playRestriction && <p className="mt-5 max-w-prose rounded-md bg-destructive/10 px-4 py-3 font-medium text-destructive">{game.playRestriction}</p>}
+            {game.ownershipScope === "personal" && !game.playRestriction && <p className="mt-5 max-w-prose rounded-md bg-muted px-4 py-3">{game.ownerDisplayName ?? "The owner"} has to be one of the players when this is logged.</p>}
+            <div className="mt-6 flex flex-wrap gap-2">
+              {game.isPlayable && <Button asChild><Link href={`/log-play?game=${game.id}`}>Log a play</Link></Button>}
+              {game.canEdit && <><EditGameDialog game={game} /><GameMetadataDialog game={game} games={games} /></>}
+              <LendingDialog game={game} />
             </div>
-            <CardDescription>{game.gameMechanic}</CardDescription>
-            <div className="flex flex-wrap gap-2"><Badge variant={game.ownershipScope === "personal" ? "default" : "secondary"}>{game.ownershipScope === "personal" ? `Personal · ${game.ownerDisplayName ?? "Owner"}` : "Household game"}</Badge><Badge variant="outline">{game.availability}</Badge><Badge variant="outline">{game.collectionStatus}</Badge></div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-             {game.ownershipScope === "personal" && <p className="rounded-md bg-muted p-3 text-sm text-muted-foreground">This game can only be logged when {game.ownerDisplayName ?? "its owner"}&apos;s linked household player is included in the session.</p>}
-             {game.playRestriction && <p className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{game.playRestriction}</p>}
-             <LendingDialog game={game} />
-             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-                <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-muted-foreground" />
-                    <span>{game.minPlayers}-{game.maxPlayers} Players</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-muted-foreground" />
-                    <span>{game.minTime}-{game.maxTime} min</span>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Palette className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm">{game.boxColor}</span>
-                    <div className="h-4 w-4 rounded-full border" style={{ backgroundColor: game.boxColor.toLowerCase() }} />
-                </div>
-             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </div>
+      </div>
 
-        <Card>
-          <CardHeader><CardTitle>Loan history</CardTitle><CardDescription>Checkout and return records retained for this household.</CardDescription></CardHeader>
-          <CardContent>{loans.length ? <Table><TableHeader><TableRow><TableHead>Borrower</TableHead><TableHead>Checked out</TableHead><TableHead>Due</TableHead><TableHead>Returned</TableHead></TableRow></TableHeader><TableBody>{loans.map((loan) => <TableRow key={loan.id}><TableCell>{loan.borrowerName}</TableCell><TableCell>{format(new Date(loan.checkedOutAt), 'PPP')}</TableCell><TableCell>{loan.dueAt ? format(new Date(loan.dueAt), 'PPP') : '—'}</TableCell><TableCell>{loan.returnedAt ? format(new Date(loan.returnedAt), 'PPP') : <Badge>Active</Badge>}</TableCell></TableRow>)}</TableBody></Table> : <p className="py-6 text-center text-sm text-muted-foreground">No loans recorded.</p>}</CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-x-10 gap-y-12 lg:grid-cols-[1.5fr_1fr]">
+        <section aria-labelledby="history">
+          <h2 id="history" className="text-xl font-bold">{sessions.length === 1 ? "1 play" : `${sessions.length} plays`}</h2>
+          {sessions.length ? <ul className="mt-4 space-y-4">{sessions.map((session) => <li key={session.id} className="rounded-xl bg-card p-5">
+            <div className="flex items-start justify-between gap-3">
+              <div><p className="text-sm text-muted-foreground"><PlayDate iso={session.playedAt} />, {session.playTime} min{session.rounds.length > 0 ? `, ${session.rounds.length} rounds` : ""}</p><h3 className="text-lg font-bold">{resultHeadline(session, game.name)}</h3></div>
+              {session.canEdit && <EditSessionDialog session={session} />}
+            </div>
+            <ScoreSheet session={session} className="mt-2" />
+            {session.notes && <p className="mt-3 border-t pt-3 text-muted-foreground">{session.notes}</p>}
+          </li>)}</ul> : <p className="mt-2 text-muted-foreground">Nobody has logged a play of this one yet.</p>}
+        </section>
 
-        <Card>
-            <CardHeader>
-                <CardTitle>Play History</CardTitle>
-                <CardDescription>A log of all recorded sessions for {game.name}.</CardDescription>
-            </CardHeader>
-            <CardContent>
-                {sessions.length > 0 ? (
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead><Calendar className="inline-block h-4 w-4 mr-1" />Date</TableHead>
-                            <TableHead><Users className="inline-block h-4 w-4 mr-1" />Players</TableHead>
-                            <TableHead><Trophy className="inline-block h-4 w-4 mr-1" />Winner</TableHead>
-                            <TableHead className="text-right"><Settings className="inline-block h-4 w-4 mr-1" />Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {sessions.map(session => {
-                             const playedAtDate = safelyGetDate(session.playedAt);
-                             const winners = session.players.filter(p => p.isWinner);
-                             const serializableSession: SerializablePlaySession = JSON.parse(JSON.stringify(session));
-                             return (
-                                <TableRow key={session.id}>
-                                    <TableCell>{format(playedAtDate, 'PPP')}</TableCell>
-                                    <TableCell>{session.players.map(p => `${p.name}${p.role ? ` (${p.role})` : ''}${p.faction ? ` · ${p.faction}` : ''}`).join(', ')}{session.rounds.length > 0 && <span className="ml-2 text-xs text-muted-foreground">{session.rounds.length} rounds</span>}</TableCell>
-                                    <TableCell className="font-bold">{session.resultType === 'cooperative' ? `Group ${session.cooperativeOutcome ?? 'result unknown'}` : winners.length ? winners.map((winner) => winner.name).join(', ') : 'N/A'}</TableCell>
-                                    <TableCell className="text-right">
-                                        {session.canEdit && <EditSessionDialog session={serializableSession} />}
-                                    </TableCell>
-                                </TableRow>
-                             )
-                        })}
-                    </TableBody>
-                </Table>
-                ) : (
-                    <div className="text-center text-muted-foreground py-8">
-                        <p>No play sessions have been logged for this game yet.</p>
-                    </div>
-                )}
-            </CardContent>
-        </Card>
-      </main>
-    </div>
+        <div className="space-y-12">
+          {ranking.length > 0 && <section aria-labelledby="record"><h2 id="record" className="text-xl font-bold">Who wins it</h2>
+            <ol className="mt-3 divide-y">{ranking.map((row) => <li key={row.key}><Link href={`/players/${encodeURIComponent(row.playerId)}`} className="flex min-h-12 items-center gap-3 py-2 hover:underline"><Meeple id={row.playerId} className="h-6 w-6" /><span className="flex-1 truncate font-medium">{row.name}</span><span className="text-sm text-muted-foreground"><strong className="font-headline text-base text-foreground">{row.wins}</strong> of {row.plays}</span></Link></li>)}</ol>
+          </section>}
+          {loans.length > 0 && <section aria-labelledby="loans"><h2 id="loans" className="text-xl font-bold">Lending history</h2>
+            <ul className="mt-2 divide-y">{loans.map((loan) => <li key={loan.id} className="py-3"><p className="font-medium">{loan.borrowerName}</p><p className="text-sm text-muted-foreground">Lent <PlayDate iso={loan.checkedOutAt} />{loan.returnedAt ? <>, returned <PlayDate iso={loan.returnedAt} /></> : loan.dueAt ? <>, due <PlayDate iso={loan.dueAt} /></> : ", not returned yet"}</p></li>)}</ul>
+          </section>}
+        </div>
+      </div>
+    </main>
   );
 }

@@ -77,7 +77,7 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
 
   if (!tournament) {
     return (
-      <div className="flex min-h-screen w-full flex-col">
+      <div className="flex w-full flex-col">
         <Header title="Tournament Not Found" />
         <main className="flex flex-1 items-center justify-center">
           <p>The tournament you are looking for could not be found.</p>
@@ -99,7 +99,7 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
   const winner = leaderboard.length > 0 ? leaderboard[0] : null;
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
+    <div className="flex w-full flex-col">
       <Header title={tournament.name}>
         {tournament.status === 'Active' && (
           <div className="ml-auto flex items-center gap-2">
@@ -109,7 +109,7 @@ export default async function TournamentDetailsPage({ params }: TournamentDetail
           </div>
         )}
       </Header>
-      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:p-6">
+      <main className="flex flex-1 flex-col gap-4 p-4 md:gap-8 md:px-8 md:py-6">
         <Card>
             <CardHeader>
                 <div className="flex items-start justify-between">

@@ -44,7 +44,7 @@ export function GameMetadataDialog({ game, games }: { game: Game; games: Game[] 
   });
 
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button size="sm" variant="outline">Library info</Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant="outline">Library info</Button></DialogTrigger>
     <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
       <DialogHeader><DialogTitle>Library information</DialogTitle><DialogDescription>Organize ownership, availability, expansions, categories, and artwork.</DialogDescription></DialogHeader>
       <div className="space-y-4">

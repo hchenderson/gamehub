@@ -13,9 +13,9 @@ export default async function HouseholdsPage() {
   const active = activeId ? await getActiveHouseholdDetails().catch(() => null) : null;
 
   return (
-    <div className="flex min-h-screen w-full flex-col">
+    <div className="flex w-full flex-col">
       <Header title="Households" />
-      <main className="p-4 md:p-6"><HouseholdManager households={households} active={active} /></main>
+      <main className="p-4 md:px-8 md:py-6"><HouseholdManager households={households} active={active} /></main>
     </div>
   );
 }

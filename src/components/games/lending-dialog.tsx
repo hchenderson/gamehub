@@ -55,7 +55,7 @@ export function LendingDialog({ game }: { game: Game }) {
 
   if (!game.canLend) return null;
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button size="sm" variant="outline"><Handshake className="mr-1 h-4 w-4" />{game.activeLoanId ? "Loan details" : "Lend"}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button variant="outline"><Handshake className="mr-1 h-4 w-4" />{game.activeLoanId ? "Loan details" : "Lend"}</Button></DialogTrigger>
     <DialogContent className="sm:max-w-md">
       <DialogHeader><DialogTitle>{game.activeLoanId ? `Return ${game.name}` : `Lend ${game.name}`}</DialogTitle><DialogDescription>{game.activeLoanId ? "Check the game back into this library. Its loan history will be retained." : "Record who has the game and optionally set a return date."}</DialogDescription></DialogHeader>
       {game.activeLoanId ? <div className="space-y-4">

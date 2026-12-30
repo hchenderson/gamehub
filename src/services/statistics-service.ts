@@ -6,6 +6,7 @@ import { getAdminDb } from "@/lib/firebase/admin";
 import type { Game } from "@/services/game-service";
 import type { PlaySession } from "@/services/play-session-service";
 
+/** Omit `days` to include every recorded play. */
 interface StatisticsOptions { scope?: "household" | "personal"; days?: number }
 
 async function allDocuments(query: FirebaseFirestore.Query, pageSize = 500) {
@@ -29,8 +30,8 @@ function toIso(value: unknown) {
 export async function getStatisticsData(options: StatisticsOptions = {}) {
   const user = await requireUser();
   const context = await requireHousehold();
-  const days = Math.min(Math.max(Number(options.days ?? 180), 7), 3_650);
-  const cutoff = Date.now() - days * 24 * 60 * 60 * 1_000;
+  const days = options.days === undefined ? null : Math.min(Math.max(Number(options.days), 7), 3_650);
+  const cutoff = days === null ? null : Timestamp.fromMillis(Date.now() - days * 24 * 60 * 60 * 1_000);
   const db = getAdminDb();
   const householdIds = options.scope === "personal"
     ? (await db.collection("users").doc(user.uid).collection("memberships").get()).docs.filter((document) => !document.get("archivedAt")).map((document) => document.id)
@@ -38,10 +39,8 @@ export async function getStatisticsData(options: StatisticsOptions = {}) {
   const personal = options.scope === "personal";
   const bundles = await Promise.all(householdIds.map(async (householdId) => {
     const gameQuery = db.collection("households").doc(householdId).collection("games").where("archivedAt", "==", null).orderBy("name");
-    const sessionQuery = db.collection("households").doc(householdId).collection("playSessions")
-      .where("archivedAt", "==", null)
-      .where("playedAt", ">=", Timestamp.fromMillis(cutoff))
-      .orderBy("playedAt", "desc");
+    const activeSessions = db.collection("households").doc(householdId).collection("playSessions").where("archivedAt", "==", null);
+    const sessionQuery = (cutoff ? activeSessions.where("playedAt", ">=", cutoff) : activeSessions).orderBy("playedAt", "desc");
     const [household, games, sessions] = await Promise.all([
       db.collection("households").doc(householdId).get(),
       allDocuments(gameQuery),
@@ -68,6 +67,7 @@ export async function getStatisticsData(options: StatisticsOptions = {}) {
         gameId: personal ? `${householdId}:${String(document.get("gameId"))}` : String(document.get("gameId")), gameNameSnapshot: String(document.get("gameNameSnapshot") ?? "Unknown Game"),
         playTime: Number(document.get("playTime") ?? 0), players: document.get("players") ?? [], tournamentId: document.get("tournamentId") ?? undefined,
         notes: document.get("notes") ?? undefined, playedAt: toIso(document.get("playedAt")), updatedAt: document.get("updatedAt") ? toIso(document.get("updatedAt")) : undefined,
+        resultType: document.get("resultType") === "cooperative" ? "cooperative" : "competitive", cooperativeOutcome: document.get("cooperativeOutcome") ?? null, rounds: document.get("rounds") ?? [],
         canEdit: !personal && (["owner", "admin"].includes(context.role) || document.get("createdBy") === user.uid),
       })) as Array<PlaySession & { sourceSessionId: string; householdId: string; householdName: string }>;
     return { games: gameRows, sessions: personal ? sessionRows.filter((session) => session.players.some((player) => player.userId === user.uid)) : sessionRows };
